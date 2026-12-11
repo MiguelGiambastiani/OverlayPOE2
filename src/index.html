@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>OverlayPOE2</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="panel">
+    <header class="titlebar" data-tauri-drag-region>
+      <span class="title" data-tauri-drag-region>OverlayPOE2</span>
+      <span class="version" id="version" data-tauri-drag-region></span>
+      <button class="close" id="hide" title="Ocultar (Ctrl+Shift+Espaço)">✕</button>
+    </header>
+
+    <section class="body">
+      <p class="lead">Overlay ativo.</p>
+      <p class="hint">
+        <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Espaço</kbd> mostra e oculta esta janela.
+        Arraste pela barra de cima para mover.
+      </p>
+      <p class="hint">
+        Para funcionar por cima do jogo, deixe o PoE2 em <b>Janela sem bordas</b>
+        (Windowed Fullscreen).
+      </p>
+    </section>
+
+    <footer class="status" id="status">Iniciando…</footer>
+  </main>
+  <script src="main.js"></script>
+</body>
+</html>
