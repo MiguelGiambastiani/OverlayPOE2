@@ -23,11 +23,6 @@ O ícone na bandeja do Windows tem as opções de mostrar/ocultar, procurar atua
 2. Commitar e enviar uma tag `vX.Y.Z` com a mesma versão.
 3. O workflow `.github/workflows/release.yml` compila o `.exe` no Windows, assina a atualização e publica a Release com o `latest.json`.
 
-Segredos necessários no repositório (Settings → Secrets and variables → Actions):
-
-- `TAURI_SIGNING_PRIVATE_KEY`
-- `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`
-
 ## Estrutura
 
 ```
