@@ -1,13 +1,16 @@
 import { createTradeClient, defaultLeague } from "./lib/trade.js";
-import { OPTIONS, getSetting, setSetting, fillSelect, fillLeagueSelect } from "./lib/settings.js";
+import { OPTIONS, DEFAULTS, getSetting, setSetting, fillSelect, fillLeagueSelect, comboLabel, comboFromEvent } from "./lib/settings.js";
 
 const tauri = window.__TAURI__;
 const win = tauri.window.getCurrentWindow();
+const invoke = tauri.core.invoke;
 const $ = (id) => document.getElementById(id);
 
-const titles = { home: "Início", price: "Price check" };
+/* ---------- navegação ---------- */
+const titles = { home: "Início", keys: "Atalhos", options: "Opções" };
 document.querySelectorAll(".nav").forEach((btn) =>
   btn.addEventListener("click", () => {
+    cancelRecord();
     document.querySelectorAll(".nav").forEach((b) => b.classList.toggle("active", b === btn));
     document.querySelectorAll(".page").forEach((p) => (p.hidden = p.id !== `page-${btn.dataset.page}`));
     $("page-title").textContent = titles[btn.dataset.page];
@@ -18,12 +21,104 @@ tauri.app.getVersion().then((v) => ($("version").textContent = `Versão ${v}`));
 tauri.event.listen("update-status", (e) => ($("update-status").textContent = e.payload));
 $("check-update").addEventListener("click", () => {
   $("update-status").textContent = "Procurando atualizações…";
-  tauri.core.invoke("check_updates");
+  invoke("check_updates");
 });
-
 $("hide").addEventListener("click", () => win.hide());
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") win.hide(); });
 
+/* ---------- atalhos ---------- */
+const keyBtn = { hotkeyPrice: $("k-price"), hotkeyMenu: $("k-menu") };
+let recording = null;
+
+function kbd(combo) {
+  return comboLabel(combo).split(" + ").map((k) => `<kbd>${k}</kbd>`).join(" + ");
+}
+
+function renderKeys() {
+  for (const [key, btn] of Object.entries(keyBtn)) {
+    btn.classList.toggle("rec", recording === key);
+    btn.textContent = recording === key ? "Aperte as teclas…" : comboLabel(getSetting(key));
+  }
+  $("home-price").innerHTML = kbd(getSetting("hotkeyPrice"));
+  $("home-menu").innerHTML = kbd(getSetting("hotkeyMenu"));
+  const noAlt = !getSetting("hotkeyPrice").split("+").includes("Alt");
+  if (noAlt && !$("keys-msg").textContent) say("Atenção: este atalho do price check não usa Alt.", false);
+}
+
+function say(text, isError) {
+  const n = $("keys-msg");
+  n.textContent = text;
+  n.classList.toggle("err", Boolean(isError));
+}
+
+function pair(overrides = {}) {
+  return { price: overrides.hotkeyPrice ?? getSetting("hotkeyPrice"), menu: overrides.hotkeyMenu ?? getSetting("hotkeyMenu") };
+}
+
+async function applyShortcuts(overrides) {
+  try {
+    await invoke("set_shortcuts", pair(overrides));
+    for (const [k, v] of Object.entries(overrides || {})) setSetting(k, v);
+    return true;
+  } catch (e) {
+    say(String(e), true);
+    return false;
+  }
+}
+
+async function startRecord(key) {
+  if (recording) await cancelRecord();
+  recording = key;
+  say("", false);
+  renderKeys();
+  await invoke("pause_shortcuts"); // senão o atalho atual dispararia em vez de ser gravado
+}
+
+async function cancelRecord() {
+  if (!recording) return;
+  recording = null;
+  renderKeys();
+  await applyShortcuts();
+}
+
+for (const [key, btn] of Object.entries(keyBtn)) btn.addEventListener("click", () => startRecord(key));
+document.querySelectorAll("[data-reset]").forEach((b) =>
+  b.addEventListener("click", async () => {
+    await cancelRecord();
+    const key = b.dataset.reset;
+    const other = key === "hotkeyPrice" ? "hotkeyMenu" : "hotkeyPrice";
+    if (DEFAULTS[key] === getSetting(other)) return say("Esse atalho padrão já está em uso pelo outro comando.", true);
+    say((await applyShortcuts({ [key]: DEFAULTS[key] })) ? "Atalho restaurado." : "", false);
+    renderKeys();
+  })
+);
+
+document.addEventListener("keydown", async (e) => {
+  if (recording) {
+    e.preventDefault();
+    if (e.key === "Escape") return cancelRecord();
+    const r = comboFromEvent(e);
+    if (!r) return; // só modificador apertado até agora
+    if (r.error) return say(r.error, true);
+    const key = recording;
+    const other = key === "hotkeyPrice" ? "hotkeyMenu" : "hotkeyPrice";
+    if (r.combo === getSetting(other)) return say("Esse atalho já é usado pelo outro comando.", true);
+    recording = null;
+    const ok = await applyShortcuts({ [key]: r.combo });
+    if (ok) say(key === "hotkeyPrice" && !r.combo.split("+").includes("Alt") ? "Salvo. Atenção: sem Alt o price check pode vir incompleto." : "Atalho salvo.", false);
+    renderKeys();
+    return;
+  }
+  if (e.key === "Escape") win.hide();
+});
+window.addEventListener("blur", () => cancelRecord());
+
+// aplica os atalhos salvos (o app sempre começa com os padrões)
+if (getSetting("hotkeyPrice") !== DEFAULTS.hotkeyPrice || getSetting("hotkeyMenu") !== DEFAULTS.hotkeyMenu) {
+  applyShortcuts().then((ok) => { if (!ok) renderKeys(); });
+}
+renderKeys();
+
+/* ---------- opções ---------- */
 const trade = createTradeClient((url, init) => tauri.http.fetch(url, init), localStorage);
 fillLeagueSelect($("s-league"), trade, defaultLeague);
 for (const key of ["currency", "status", "indexed"]) {

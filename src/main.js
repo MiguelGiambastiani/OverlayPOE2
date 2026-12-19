@@ -11,7 +11,7 @@ const { LogicalSize, LogicalPosition } = tauri.dpi;
 const trade = createTradeClient((url, init) => tauri.http.fetch(url, init), localStorage);
 
 const $ = (id) => document.getElementById(id);
-const el = { panel: $("panel"), content: $("content"), idle: $("idle"), card: $("card"), lines: $("lines"), controls: $("controls"), results: $("results"), tip: $("tip"), status: $("status"), league: $("league"), search: $("search") };
+const el = { panel: $("panel"), content: $("content"), card: $("card"), lines: $("lines"), controls: $("controls"), results: $("results"), tip: $("tip"), status: $("status"), league: $("league"), search: $("search") };
 
 const W = 440;
 const maxH = Math.floor(window.screen.availHeight * 0.92);
@@ -52,27 +52,30 @@ for (const [key, id] of Object.entries(filterIds)) {
 }
 
 /* ---------- price check ---------- */
+async function showOverlay() {
+  // ajusta a altura antes de mostrar, para não aparecer com o tamanho da vez anterior
+  const h = Math.min(Math.ceil(el.panel.getBoundingClientRect().height) + 2, maxH);
+  await win.setSize(new LogicalSize(W, h)).catch(() => {});
+  win.show().catch(() => {});
+  win.setFocus().catch(() => {});
+}
+
 async function runPriceCheck() {
+  let text = "";
+  try { text = await tauri.clipboardManager.readText(); } catch {}
+  let item = parseItem(text);
+  if (!item) {
+    // Nada copiado (mouse fora de um item): não abre a janela. Se já estava aberta, só avisa.
+    setStatus("Nenhum item copiado. Passe o mouse sobre o item e use o atalho.");
+    return;
+  }
+
   if (!positioned) {
     positioned = true;
     win.setPosition(new LogicalPosition(16, 16)).catch(() => {});
   }
   loadFilters();
   el.tip.hidden = true;
-  setStatus("Lendo o item…");
-
-  let text = "";
-  try { text = await tauri.clipboardManager.readText(); } catch {}
-  let item = parseItem(text);
-  if (!item) {
-    state.item = null;
-    el.card.hidden = el.controls.hidden = el.results.hidden = true;
-    el.idle.hidden = false;
-    setStatus("Nenhum item copiado. Passe o mouse sobre o item e aperte Ctrl+D.");
-    return;
-  }
-
-  el.idle.hidden = true;
   state.token++;
   try {
     const { statIndex, baseTypes } = await loadData();
@@ -88,8 +91,10 @@ async function runPriceCheck() {
   renderCard();
   el.controls.hidden = false;
 
+  await showOverlay();
+
   if (shouldAutoSearch(item)) runSearch();
-  else setStatus("Clique nos mods que importam; a pesquisa roda sozinha.");
+  else setStatus(item.advanced ? "Clique nos mods que importam; a pesquisa roda sozinha." : "Item sem tiers. Use um atalho com Alt para ver P1, S2…");
 }
 
 /* ---------- cartão do item ---------- */
@@ -115,7 +120,8 @@ function renderLines() {
     prev = g;
     const rng = m.range ? `<span class="rng">${fmt(m.range[0])}–${fmt(m.range[1])}</span>` : "";
     const min = m.enabled && m.min !== null ? `<input class="min" type="number" data-min="${i}" value="${m.min}" title="Valor mínimo" />` : "";
-    html += `<div class="line k-${esc(m.kind)}${m.statId ? " can" : ""}${m.enabled ? " on" : ""}" data-i="${i}"><span class="lt">${esc(m.text)}</span>${rng}${min}</div>`;
+    const tier = m.tier ? `<span class="tier ${m.affix || ""} t${Math.min(m.tier, 9)}" title="${esc(m.modName || "")} · tier ${m.tier}">${m.affix || ""}${m.tier}</span>` : `<span class="tier"></span>`;
+    html += `<div class="line k-${esc(m.kind)}${m.statId ? " can" : ""}${m.enabled ? " on" : ""}" data-i="${i}">${tier}<span class="lt">${esc(m.text)}</span>${rng}${min}</div>`;
   });
   el.lines.innerHTML = html;
 }
@@ -194,7 +200,7 @@ function renderResults() {
     .join("");
   const more = state.ids.length > state.listings.length ? `<button class="more" id="more">Carregar mais (${state.listings.length} de ${state.ids.length})</button>` : "";
   el.results.innerHTML =
-    `<div class="msg">${esc(state.total)} resultados · mais baratos primeiro</div>` +
+    `<div class="msg">${esc(state.total)} resultados</div>` +
     `<table class="res"><thead><tr><th class="c-pr">Preço</th><th class="c-lv">iLvl</th><th>Conta</th><th class="c-tm" style="text-align:right">Anunciado</th></tr></thead><tbody>${rows}</tbody></table>` +
     more;
 }

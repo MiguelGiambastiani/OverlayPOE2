@@ -17,3 +17,15 @@
 .keys { border-collapse: collapse; width: 100%; }
 .keys td { padding: 4px 0; }
 .keys td:first-child { width: 240px; }
+
+.warn { background: rgba(217, 167, 74, 0.12); border: 1px solid var(--gold); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; line-height: 1.5; }
+.warn b { color: var(--gold); }
+.keyrow { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
+.kname { width: 160px; flex: none; }
+.keybtn { min-width: 170px; background: #241c13; color: var(--text); border: 1px solid var(--border); border-radius: 5px; padding: 5px 10px; cursor: pointer; font: inherit; font-weight: 600; }
+.keybtn:hover { border-color: var(--gold); }
+.keybtn.rec { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 0 2px rgba(217, 167, 74, 0.25); }
+.reset { background: none; border: none; color: var(--muted); cursor: pointer; font: inherit; text-decoration: underline; }
+.reset:hover { color: var(--text); }
+.note { min-height: 18px; margin: 4px 0 0; color: var(--gold); }
+.note.err { color: #e58a7a; }

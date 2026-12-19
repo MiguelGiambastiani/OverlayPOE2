@@ -134,3 +134,25 @@ test("tempo relativo", () => {
   assert.equal(timeAgo("2026-12-19T07:00:00Z", now), "5h atrás");
   assert.equal(timeAgo("2026-12-17T12:00:00Z", now), "2d atrás");
 });
+
+import { parseModHeader } from "../src/lib/parser.js";
+import { comboLabel, comboFromEvent } from "../src/lib/settings.js";
+
+test("cópia avançada: tier, prefixo/sufixo e tipo de cada mod", () => {
+  const it = parseItem(`Item Class: Staves\nRarity: Rare\nGlyph Gnarl\nRending Staff\n--------\nItem Level: 81\n--------\n{ Implicit Modifier — Caster }\nGrants Skill: Level 18 Soulrend\n--------\n{ Prefix Modifier "Archmage's" (Tier: 1) — Caster }\n+5 to Level of all Chaos Spell Skills\n{ Suffix Modifier "of Speed" (Tier: 4) — Speed }\n41(35-45)% increased Cast Speed\n{ Desecrated Prefix Modifier "Ulaman's" (Tier: 2) — Damage }\n10(8-12)% increased Spell Damage\n5(4-6)% increased Mana Cost`);
+  assert.equal(it.advanced, true);
+  assert.deepEqual(it.mods.map((m) => [m.kind, m.affix, m.tier]), [["skill", null, null], ["explicit", "P", 1], ["explicit", "S", 4], ["desecrated", "P", 2], ["desecrated", "P", 2]]);
+  assert.equal(it.mods[1].modName, "Archmage's");
+  assert.equal(parseItem(RARE).advanced, false);
+  assert.deepEqual(parseModHeader('{ Suffix Modifier "of the Whale" (Tier: 2) — Life }'), { affix: "S", tier: 2, modName: "of the Whale", kind: null });
+});
+
+test("atalhos: rótulo e captura de teclas", () => {
+  assert.equal(comboLabel("Alt+KeyE"), "Alt + E");
+  assert.equal(comboLabel("Ctrl+Shift+Space"), "Ctrl + Shift + Espaço");
+  assert.deepEqual(comboFromEvent({ code: "KeyD", altKey: true, ctrlKey: false, shiftKey: false, metaKey: false }), { combo: "Alt+KeyD" });
+  assert.deepEqual(comboFromEvent({ code: "KeyD", ctrlKey: true, altKey: true, shiftKey: true, metaKey: false }), { combo: "Ctrl+Alt+Shift+KeyD" });
+  assert.equal(comboFromEvent({ code: "AltLeft", altKey: true }), null);
+  assert.ok(comboFromEvent({ code: "KeyD", altKey: false, ctrlKey: false, shiftKey: false, metaKey: false }).error);
+  assert.ok(comboFromEvent({ code: "Escape", altKey: true, ctrlKey: false, shiftKey: false, metaKey: false }).error);
+});

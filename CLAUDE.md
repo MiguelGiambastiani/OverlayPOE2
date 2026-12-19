@@ -7,3 +7,5 @@
 - A chave pública do updater está em `tauri.conf.json`. A privada fica só nos secrets do GitHub — nunca commitar chaves.
 - Nada de automação de jogo (macros, inputs automáticos): só leitura e exibição de informação, conforme os termos da GGG.
 - Novas permissões de frontend vão em `src-tauri/capabilities/default.json`.
+- Atalhos globais são configuráveis no menu (guardados no localStorage, aplicados pelo comando Rust `set_shortcuts` ao abrir o menu). Padrões: price check `Alt+E`, menu `Ctrl+Shift+Espaço`. O price check envia `Ctrl+Alt+C` (cópia avançada, traz tier dos mods) e só mostra a janela se a área de transferência trouxer um item.
+- Testes: `node --test tests/price-check.test.mjs`.

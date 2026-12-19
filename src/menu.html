@@ -12,8 +12,9 @@
     <nav class="side">
       <div class="brand">OverlayPOE2</div>
       <button class="nav active" data-page="home">Início</button>
-      <button class="nav" data-page="price">Price check</button>
       <div class="grow"></div>
+      <button class="nav" data-page="keys">Atalhos</button>
+      <button class="nav" data-page="options">Opções</button>
       <div class="ver" id="version"></div>
     </nav>
 
@@ -29,14 +30,16 @@
           <div class="box">
             <h2>Overlay ativo</h2>
             <p class="muted">Deixe o Path of Exile 2 em <b>Janela sem bordas</b> (Windowed Fullscreen) para o overlay aparecer por cima do jogo.</p>
+            <p class="muted">Passe o mouse sobre um item e use o atalho do price check. A janela só aparece quando um item é copiado.</p>
           </div>
           <div class="box">
-            <h2>Atalhos</h2>
+            <h2>Atalhos atuais</h2>
             <table class="keys">
-              <tr><td><kbd>Ctrl</kbd> + <kbd>D</kbd></td><td>Price check do item sob o mouse</td></tr>
-              <tr><td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Espaço</kbd></td><td>Abrir / fechar este menu</td></tr>
+              <tr><td id="home-price"></td><td>Price check do item sob o mouse</td></tr>
+              <tr><td id="home-menu"></td><td>Abrir / fechar este menu</td></tr>
               <tr><td><kbd>Esc</kbd></td><td>Fechar a janela em foco</td></tr>
             </table>
+            <p class="muted">Para mudar, abra <b>Atalhos</b> no canto de baixo.</p>
           </div>
           <div class="box">
             <h2>Atualizações</h2>
@@ -45,7 +48,28 @@
           </div>
         </section>
 
-        <section class="page" id="page-price" hidden>
+        <section class="page" id="page-keys" hidden>
+          <div class="warn">
+            <b>Aviso:</b> use <b>Alt</b> no atalho do price check (como <kbd>Alt</kbd> + <kbd>E</kbd>). Com atalhos sem Alt, o jogo pode não entregar os dados completos do item (como os tiers dos mods) e o price check pode vir incompleto.
+          </div>
+          <div class="box">
+            <h2>Atalhos</h2>
+            <div class="keyrow">
+              <span class="kname">Price check</span>
+              <button class="keybtn" id="k-price"></button>
+              <button class="reset" data-reset="hotkeyPrice">Padrão</button>
+            </div>
+            <div class="keyrow">
+              <span class="kname">Abrir / fechar menu</span>
+              <button class="keybtn" id="k-menu"></button>
+              <button class="reset" data-reset="hotkeyMenu">Padrão</button>
+            </div>
+            <p class="muted">Clique no atalho e aperte a nova combinação (precisa de Ctrl, Alt ou Shift). <kbd>Esc</kbd> cancela.</p>
+            <p class="note" id="keys-msg"></p>
+          </div>
+        </section>
+
+        <section class="page" id="page-options" hidden>
           <div class="box">
             <h2>Liga</h2>
             <select id="s-league"></select>

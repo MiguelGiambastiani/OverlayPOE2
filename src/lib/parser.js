@@ -23,6 +23,25 @@ export function statKey(s) {
 // "50(40-50)" -> valor 50 com faixa 40-50
 const RANGE_RE = /(\d+(?:\.\d+)?)\((\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)\)/g;
 
+/** "{ Prefix Modifier "Hale" (Tier: 3) — Life }" -> { affix: "P", tier: 3, modName: "Hale", kind } */
+export function parseModHeader(line) {
+  const inner = line.replace(/^\{\s*/, "").replace(/\s*\}$/, "");
+  const tier = inner.match(/\(Tier:\s*(\d+)\)/i);
+  const name = inner.match(/"([^"]+)"/);
+  let kind = null;
+  if (/desecrated/i.test(inner)) kind = "desecrated";
+  else if (/fractured/i.test(inner)) kind = "fractured";
+  else if (/enchant/i.test(inner)) kind = "enchant";
+  else if (/rune|augment/i.test(inner)) kind = "rune";
+  else if (/implicit/i.test(inner)) kind = "implicit";
+  return {
+    affix: /prefix/i.test(inner) ? "P" : /suffix/i.test(inner) ? "S" : null,
+    tier: tier ? Number(tier[1]) : null,
+    modName: name ? name[1] : null,
+    kind,
+  };
+}
+
 function numbersIn(line) {
   return (line.match(/\d+(?:\.\d+)?/g) || []).map(Number);
 }
@@ -76,10 +95,15 @@ export function parseItem(raw) {
   const mods = [];
   if (ilvlSection >= 0) {
     for (const sec of sections.slice(ilvlSection + 1)) {
+      let meta = null;
       for (const line of sec) {
-        if (line.startsWith("{") || SKIP_RE.test(line)) continue;
+        if (line.startsWith("{")) {
+          meta = parseModHeader(line);
+          continue;
+        }
+        if (SKIP_RE.test(line)) continue;
         const tag = line.match(TAG_RE);
-        let kind = tag ? tag[1].toLowerCase() : "explicit";
+        let kind = tag ? tag[1].toLowerCase() : meta?.kind || "explicit";
         if (/^Grants Skill:/i.test(line)) kind = "skill";
         const ranges = [];
         const clean = line
@@ -97,6 +121,9 @@ export function parseItem(raw) {
           kind,
           key: statKey(clean),
           value: nums.length ? avg(nums) : null,
+          affix: meta?.affix ?? null,
+          tier: meta?.tier ?? null,
+          modName: meta?.modName ?? null,
           range: ranges.length ? [avg(ranges.map((r) => r[0])), avg(ranges.map((r) => r[1]))] : null,
           hasNumber: nums.length > 0,
         });
@@ -104,7 +131,8 @@ export function parseItem(raw) {
     }
   }
 
-  return { itemClass, rarity, name, baseType, ilvl, quality, reqLevel, mods };
+  const advanced = /^\{.*\}$/m.test(text); // cópia avançada traz tier de cada mod
+  return { itemClass, rarity, name, baseType, ilvl, quality, reqLevel, advanced, mods };
 }
 
 const KIND_TO_TYPES = {

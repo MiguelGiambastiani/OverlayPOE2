@@ -13,7 +13,7 @@ Deixe o jogo em **Janela sem bordas** (Windowed Fullscreen) para o overlay apare
 
 | Atalho | Ação |
 | --- | --- |
-| `Ctrl + D` | Price check: copia o item sob o mouse, mostra o overlay e pesquisa no trade |
+| `Alt + E` | Price check: copia o item sob o mouse e abre o overlay (só aparece se for um item) |
 | `Ctrl + Shift + Espaço` | Abrir / fechar o menu |
 | `Esc` | Ocultar o overlay |
 
@@ -21,11 +21,13 @@ O ícone na bandeja do Windows tem as opções de mostrar/ocultar, procurar atua
 
 ## Price check
 
-Aperte `Ctrl + D` com o mouse sobre um item. O overlay mostra o item com os mods em linhas clicáveis: clique para incluir o mod na busca (o valor mínimo aparece ao lado e pode ser editado) e a pesquisa roda sozinha. Embaixo, a tabela com os anúncios mais baratos (preço, iLvl, conta, tempo), com "Carregar mais". Passe o mouse numa linha para ver o item completo. Dá para filtrar por moeda, status do vendedor e data. Moedas, únicos e gemas pesquisam sozinhos. A liga fica no canto da barra de cima.
+Aperte `Alt + E` com o mouse sobre um item. O overlay mostra o item com os mods em linhas clicáveis: clique para incluir o mod na busca (o valor mínimo aparece ao lado e pode ser editado) e a pesquisa roda sozinha. Embaixo, a tabela com os anúncios mais baratos (preço, iLvl, conta, tempo), com "Carregar mais". Passe o mouse numa linha para ver o item completo. Dá para filtrar por moeda, status do vendedor e data. Moedas, únicos e gemas pesquisam sozinhos. A liga fica no canto da barra de cima.
 
-O menu (`Ctrl + Shift + Espaço`) tem a tela inicial com atalhos e atualização, e as configurações do price check.
+O menu (`Ctrl + Shift + Espaço`) tem a tela inicial (atalhos e atualização) e, embaixo, **Atalhos** (trocar as teclas) e **Opções** (liga e filtros padrão).
 
-O `Ctrl + D` envia um único `Ctrl + C` ao jogo para copiar o item (uma tecla = uma ação).
+O atalho envia um único `Ctrl + Alt + C` ao jogo, a cópia avançada que traz o tier de cada mod (P1, S2…). Uma tecla = uma ação.
+
+Os atalhos podem ser trocados no menu, em **Atalhos**. Recomenda-se manter o Alt no atalho do price check; sem ele o jogo pode não entregar os dados completos do item.
 
 Testes da leitura do item e da busca: `node --test tests/price-check.test.mjs`.
 

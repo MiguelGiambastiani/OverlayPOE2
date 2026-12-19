@@ -1,6 +1,6 @@
 // Configurações guardadas no localStorage (compartilhado entre o menu e o price check).
 
-const DEFAULTS = { league: "", status: "online", currency: "any", indexed: "any" };
+export const DEFAULTS = { league: "", status: "online", currency: "any", indexed: "any", hotkeyPrice: "Alt+KeyE", hotkeyMenu: "Ctrl+Shift+Space" };
 
 export const OPTIONS = {
   status: [["online", "Online"], ["securable", "Compra direta"], ["any", "Qualquer"]],
@@ -38,4 +38,28 @@ export async function fillLeagueSelect(select, trade, defaultLeague) {
     select.innerHTML = "<option>Standard</option>";
   }
   select.addEventListener("change", () => setSetting("league", select.value));
+}
+
+/** "Alt+KeyE" -> "Alt + E" */
+export function comboLabel(combo) {
+  return combo
+    .split("+")
+    .map((p) => (/^Key[A-Z]$/.test(p) ? p.slice(3) : /^Digit\d$/.test(p) ? p.slice(5) : p === "Space" ? "Espaço" : p))
+    .join(" + ");
+}
+
+const VALID_CODE = /^(Key[A-Z]|Digit\d|F([1-9]|1\d|2[0-4])|Space|Tab|Backquote|Minus|Equal|BracketLeft|BracketRight|Backslash|Semicolon|Quote|Comma|Period|Slash|Insert|Delete|Home|End|PageUp|PageDown|Arrow(Up|Down|Left|Right)|Numpad\d)$/;
+const MODIFIER_CODES = ["ControlLeft", "ControlRight", "ShiftLeft", "ShiftRight", "AltLeft", "AltRight", "MetaLeft", "MetaRight"];
+
+/** Converte um keydown em "Ctrl+Alt+KeyE". Devolve null enquanto só há modificadores; { error } se inválido. */
+export function comboFromEvent(e) {
+  if (MODIFIER_CODES.includes(e.code)) return null;
+  const mods = [];
+  if (e.ctrlKey) mods.push("Ctrl");
+  if (e.altKey) mods.push("Alt");
+  if (e.shiftKey) mods.push("Shift");
+  if (e.metaKey) mods.push("Super");
+  if (!mods.length) return { error: "Use Ctrl, Alt ou Shift junto com a tecla." };
+  if (!VALID_CODE.test(e.code)) return { error: "Essa tecla não pode ser usada como atalho." };
+  return { combo: [...mods, e.code].join("+") };
 }
