@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>OverlayPOE2</title>
+  <title>OverlayPOE2 — Price check</title>
+  <link rel="stylesheet" href="theme.css" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -15,27 +16,32 @@
       <button class="close" id="hide" title="Ocultar (Esc)">✕</button>
     </header>
 
-    <section id="idle" class="body">
-      <p class="lead">Passe o mouse sobre um item no jogo e aperte <kbd>Ctrl</kbd> + <kbd>D</kbd>.</p>
-      <p class="hint"><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Espaço</kbd> mostra e oculta o overlay. Deixe o PoE2 em <b>Janela sem bordas</b>.</p>
-    </section>
+    <div class="content" id="content">
+      <section id="idle" class="body">
+        <p class="lead">Passe o mouse sobre um item no jogo e aperte <kbd>Ctrl</kbd> + <kbd>D</kbd>.</p>
+        <p class="hint">O menu abre com <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Espaço</kbd>. Deixe o PoE2 em <b>Janela sem bordas</b>.</p>
+      </section>
 
-    <section id="item" class="item" hidden>
-      <div class="item-head">
-        <span id="item-name" class="item-name"></span>
-        <span id="item-base" class="item-base"></span>
-      </div>
-      <ul id="mods" class="mods"></ul>
-      <div class="actions">
+      <section id="card" class="card" hidden>
+        <div class="plate" id="plate">
+          <div class="plate-name" id="plate-name"></div>
+          <div class="plate-base" id="plate-base"></div>
+        </div>
+        <div class="meta" id="meta"></div>
+        <div class="lines" id="lines"></div>
+      </section>
+
+      <section id="controls" class="controls" hidden>
+        <select id="f-currency" title="Moeda do preço"></select>
+        <select id="f-status" title="Status do vendedor"></select>
+        <select id="f-indexed" title="Anunciado há"></select>
         <button id="search" class="primary">Pesquisar</button>
-        <span id="summary" class="summary"></span>
-      </div>
-    </section>
+      </section>
 
-    <section id="results" class="results" hidden></section>
+      <section id="results" class="results" hidden></section>
+    </div>
 
     <div id="tip" class="tip" hidden></div>
-
     <footer class="status" id="status">Iniciando…</footer>
   </main>
   <script type="module" src="main.js"></script>

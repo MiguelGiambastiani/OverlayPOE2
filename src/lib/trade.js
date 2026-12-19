@@ -13,7 +13,14 @@ export function createTradeClient(fetchFn, storage) {
       const wait = res.headers.get("retry-after");
       throw new Error(`Muitas consultas ao trade. Espere ${wait || "alguns"} s e tente de novo.`);
     }
-    if (!res.ok) throw new Error(`O trade respondeu HTTP ${res.status}.`);
+    if (!res.ok) {
+      let why = "";
+      try {
+        const body = await res.json();
+        why = body?.error?.message ? ` ${body.error.message}` : "";
+      } catch {}
+      throw new Error(`O trade respondeu HTTP ${res.status}.${why}`);
+    }
     return res.json();
   }
 

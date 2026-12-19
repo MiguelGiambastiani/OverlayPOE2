@@ -14,14 +14,16 @@ Deixe o jogo em **Janela sem bordas** (Windowed Fullscreen) para o overlay apare
 | Atalho | Ação |
 | --- | --- |
 | `Ctrl + D` | Price check: copia o item sob o mouse, mostra o overlay e pesquisa no trade |
-| `Ctrl + Shift + Espaço` | Mostrar / ocultar o overlay |
+| `Ctrl + Shift + Espaço` | Abrir / fechar o menu |
 | `Esc` | Ocultar o overlay |
 
 O ícone na bandeja do Windows tem as opções de mostrar/ocultar, procurar atualizações e sair.
 
 ## Price check
 
-Aperte `Ctrl + D` com o mouse sobre um item. O overlay lista os mods (implícitos, explícitos, runas) com caixa de marcar e valor mínimo editável; clique em **Pesquisar** e os 10 anúncios mais baratos aparecem em fila (nome, nível, preço). Passe o mouse numa linha para ver o item completo. Moedas, únicos e gemas pesquisam sozinhos. A liga é escolhida no canto da barra de cima.
+Aperte `Ctrl + D` com o mouse sobre um item. O overlay mostra o item com os mods em linhas clicáveis: clique para incluir o mod na busca (o valor mínimo aparece ao lado e pode ser editado) e a pesquisa roda sozinha. Embaixo, a tabela com os anúncios mais baratos (preço, iLvl, conta, tempo), com "Carregar mais". Passe o mouse numa linha para ver o item completo. Dá para filtrar por moeda, status do vendedor e data. Moedas, únicos e gemas pesquisam sozinhos. A liga fica no canto da barra de cima.
+
+O menu (`Ctrl + Shift + Espaço`) tem a tela inicial com atalhos e atualização, e as configurações do price check.
 
 O `Ctrl + D` envia um único `Ctrl + C` ao jogo para copiar o item (uma tecla = uma ação).
 

@@ -1,33 +1,36 @@
 import { parseItem, buildStatIndex, matchMods, findBaseType, cleanMarkup } from "./lib/parser.js";
-import { buildQuery, shouldAutoSearch, priceText } from "./lib/query.js";
+import { buildQuery, shouldAutoSearch } from "./lib/query.js";
 import { createTradeClient, baseTypesFrom, defaultLeague } from "./lib/trade.js";
+import { modText, timeAgo } from "./lib/format.js";
+import { OPTIONS, getSetting, setSetting, fillSelect, fillLeagueSelect } from "./lib/settings.js";
 
 const tauri = window.__TAURI__;
-const { getVersion } = tauri.app;
-const { listen } = tauri.event;
-const { getCurrentWindow } = tauri.window;
-const { LogicalSize } = tauri.dpi;
-const win = getCurrentWindow();
+const win = tauri.window.getCurrentWindow();
+const { LogicalSize, LogicalPosition } = tauri.dpi;
 
 const trade = createTradeClient((url, init) => tauri.http.fetch(url, init), localStorage);
 
 const $ = (id) => document.getElementById(id);
-const el = { panel: $("panel"), idle: $("idle"), item: $("item"), results: $("results"), tip: $("tip"), mods: $("mods"), status: $("status"), league: $("league"), search: $("search"), summary: $("summary") };
+const el = { panel: $("panel"), content: $("content"), idle: $("idle"), card: $("card"), lines: $("lines"), controls: $("controls"), results: $("results"), tip: $("tip"), status: $("status"), league: $("league"), search: $("search") };
 
-const W = 460;
-let state = { item: null, mods: [], searchId: 0, listings: [] };
-let data = null; // { statIndex, baseTypes }
+const W = 440;
+const maxH = Math.floor(window.screen.availHeight * 0.92);
+el.panel.style.maxHeight = `${maxH - 2}px`;
+
+const state = { item: null, mods: [], searchId: "", ids: [], listings: [], total: 0, token: 0 };
+let data = null;
+let positioned = false;
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const setStatus = (t) => { el.status.textContent = t; };
 
-/* ---------- tamanho da janela acompanha o conteúdo ---------- */
+/* a janela acompanha a altura do conteúdo */
 new ResizeObserver(() => {
-  const h = Math.min(Math.ceil(el.panel.getBoundingClientRect().height) + 2, 720);
+  const h = Math.min(Math.ceil(el.panel.getBoundingClientRect().height) + 2, maxH);
   win.setSize(new LogicalSize(W, h)).catch(() => {});
 }).observe(el.panel);
 
-/* ---------- dados do trade (stats, bases, ligas) ---------- */
+/* ---------- dados do trade ---------- */
 async function loadData() {
   if (data) return data;
   setStatus("Carregando dados do trade…");
@@ -36,134 +39,179 @@ async function loadData() {
   return data;
 }
 
-async function loadLeagues() {
-  try {
-    const json = await trade.leagues();
-    const ids = (json.result || []).map((l) => l.id);
-    const saved = localStorage.getItem("league");
-    el.league.innerHTML = ids.map((id) => `<option>${esc(id)}</option>`).join("");
-    el.league.value = ids.includes(saved) ? saved : defaultLeague(json);
-  } catch {
-    el.league.innerHTML = "<option>Standard</option>";
-  }
+/* ---------- filtros (moeda, status, data) ---------- */
+const filterIds = { currency: "f-currency", status: "f-status", indexed: "f-indexed" };
+function loadFilters() {
+  for (const [key, id] of Object.entries(filterIds)) fillSelect($(id), OPTIONS[key], getSetting(key));
 }
-el.league.addEventListener("change", () => localStorage.setItem("league", el.league.value));
+for (const [key, id] of Object.entries(filterIds)) {
+  $(id).addEventListener("change", () => {
+    setSetting(key, $(id).value);
+    if (state.item) scheduleSearch(150);
+  });
+}
 
 /* ---------- price check ---------- */
 async function runPriceCheck() {
-  el.idle.hidden = true;
-  el.results.hidden = true;
-  el.item.hidden = true;
+  if (!positioned) {
+    positioned = true;
+    win.setPosition(new LogicalPosition(16, 16)).catch(() => {});
+  }
+  loadFilters();
+  el.tip.hidden = true;
   setStatus("Lendo o item…");
 
   let text = "";
   try { text = await tauri.clipboardManager.readText(); } catch {}
   let item = parseItem(text);
   if (!item) {
+    state.item = null;
+    el.card.hidden = el.controls.hidden = el.results.hidden = true;
     el.idle.hidden = false;
     setStatus("Nenhum item copiado. Passe o mouse sobre o item e aperte Ctrl+D.");
     return;
   }
 
+  el.idle.hidden = true;
+  state.token++;
   try {
     const { statIndex, baseTypes } = await loadData();
     if (item.rarity === "Magic") item = { ...item, baseType: findBaseType(item.name, baseTypes) };
-    state.item = item;
     state.mods = matchMods(item.mods, statIndex);
   } catch (e) {
-    state.item = item;
     state.mods = [];
     setStatus(`Não consegui carregar os dados do trade: ${e.message}`);
   }
-  renderItem();
+  state.item = item;
+  state.ids = []; state.listings = [];
+  el.results.hidden = true;
+  renderCard();
+  el.controls.hidden = false;
 
-  if (shouldAutoSearch(item)) await runSearch();
-  else setStatus("Marque os mods e clique em Pesquisar.");
+  if (shouldAutoSearch(item)) runSearch();
+  else setStatus("Clique nos mods que importam; a pesquisa roda sozinha.");
 }
 
-function renderItem() {
-  const { item } = state;
-  el.item.hidden = false;
-  $("item-name").className = `item-name rarity-${item.rarity}`;
-  $("item-name").textContent = item.name;
-  $("item-base").textContent = [item.baseType !== item.name ? item.baseType : "", item.ilvl ? `iLvl ${item.ilvl}` : ""].filter(Boolean).join(" · ");
+/* ---------- cartão do item ---------- */
+const groupOf = (k) => (k === "rune" ? "r" : ["implicit", "enchant", "skill"].includes(k) ? "i" : "e");
+const fmt = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
-  el.mods.innerHTML = "";
+function renderCard() {
+  const it = state.item;
+  el.card.hidden = false;
+  $("plate").className = `plate rarity-${it.rarity}`;
+  $("plate-name").textContent = it.name;
+  $("plate-base").textContent = it.name !== it.baseType ? it.baseType : "";
+  $("meta").textContent = [it.ilvl ? `iLvl ${it.ilvl}` : "", it.quality ? `Qualidade +${it.quality}%` : "", it.reqLevel ? `Requer nível ${it.reqLevel}` : ""].filter(Boolean).join(" · ");
+  renderLines();
+}
+
+function renderLines() {
+  let html = "";
+  let prev = null;
   state.mods.forEach((m, i) => {
-    const li = document.createElement("li");
-    li.className = `mod${m.statId ? "" : " nomatch"}`;
-    const kind = m.kind === "explicit" ? "" : m.kind;
-    li.innerHTML = m.statId
-      ? `<input type="checkbox" data-i="${i}" /><span class="kind">${esc(kind)}</span><span class="txt">${esc(m.text)}</span>` +
-        (m.min !== null ? `<input type="number" data-min="${i}" value="${m.min}" />` : "")
-      : `<span style="width:13px"></span><span class="kind">${esc(kind)}</span><span class="txt">${esc(m.text)}</span>`;
-    el.mods.appendChild(li);
+    const g = groupOf(m.kind);
+    if (prev !== null && g !== prev) html += `<div class="sep"></div>`;
+    prev = g;
+    const rng = m.range ? `<span class="rng">${fmt(m.range[0])}–${fmt(m.range[1])}</span>` : "";
+    const min = m.enabled && m.min !== null ? `<input class="min" type="number" data-min="${i}" value="${m.min}" title="Valor mínimo" />` : "";
+    html += `<div class="line k-${esc(m.kind)}${m.statId ? " can" : ""}${m.enabled ? " on" : ""}" data-i="${i}"><span class="lt">${esc(m.text)}</span>${rng}${min}</div>`;
   });
-  el.summary.textContent = state.mods.some((m) => m.statId) ? "" : "Sem mods filtráveis.";
+  el.lines.innerHTML = html;
 }
 
-el.mods.addEventListener("change", (e) => {
+el.lines.addEventListener("click", (e) => {
+  if (e.target.closest("input")) return;
+  const line = e.target.closest(".line.can");
+  if (!line) return;
+  const m = state.mods[Number(line.dataset.i)];
+  m.enabled = !m.enabled;
+  renderLines();
+  scheduleSearch();
+});
+el.lines.addEventListener("input", (e) => {
   const t = e.target;
-  if (t.dataset.i !== undefined) {
-    state.mods[Number(t.dataset.i)].enabled = t.checked;
-    t.closest(".mod").classList.toggle("off", !t.checked);
-  } else if (t.dataset.min !== undefined) {
-    state.mods[Number(t.dataset.min)].min = t.value === "" ? null : Number(t.value);
-  }
+  if (t.dataset.min === undefined) return;
+  state.mods[Number(t.dataset.min)].min = t.value === "" ? null : Number(t.value);
+  scheduleSearch(900);
 });
 
-el.search.addEventListener("click", runSearch);
+/* ---------- pesquisa ---------- */
+let timer = null;
+function scheduleSearch(ms = 700) {
+  clearTimeout(timer);
+  timer = setTimeout(runSearch, ms);
+}
+el.search.addEventListener("click", () => { clearTimeout(timer); runSearch(); });
 
 async function runSearch() {
   if (!state.item) return;
-  el.search.disabled = true;
+  const my = ++state.token;
   el.results.hidden = false;
   el.results.innerHTML = `<div class="msg">Pesquisando…</div>`;
   setStatus("Pesquisando no trade…");
   try {
-    const body = buildQuery(state.item, state.mods);
+    const body = buildQuery(state.item, state.mods, { status: getSetting("status"), currency: getSetting("currency"), indexed: getSetting("indexed") });
     const league = el.league.value || "Standard";
     const res = await trade.search(league, body);
-    const entries = await trade.listings(res.id, res.result || []);
-    state.listings = entries;
-    renderResults(entries, res.total);
+    const first = await trade.listings(res.id, (res.result || []).slice(0, 10));
+    if (my !== state.token) return; // uma pesquisa mais nova já começou
+    Object.assign(state, { searchId: res.id, ids: res.result || [], listings: first, total: res.total || 0 });
+    renderResults();
     setStatus(`Liga ${league}`);
   } catch (e) {
+    if (my !== state.token) return;
     el.results.innerHTML = `<div class="msg">${esc(e.message)}</div>`;
     setStatus("Falha na pesquisa.");
-  } finally {
-    el.search.disabled = false;
   }
 }
 
-function renderResults(entries, total) {
-  if (!entries.length) {
-    el.results.innerHTML = `<div class="msg">Nenhum resultado.</div>`;
+async function loadMore() {
+  const next = state.ids.slice(state.listings.length, state.listings.length + 10);
+  if (!next.length) return;
+  try {
+    state.listings = state.listings.concat(await trade.listings(state.searchId, next));
+    renderResults();
+  } catch (e) {
+    setStatus(e.message);
+  }
+}
+
+const CUR = { exalted: "ex", divine: "div", chaos: "chaos", mirror: "mirror", annul: "annul", regal: "regal", alch: "alch" };
+
+function renderResults() {
+  if (!state.listings.length) {
+    el.results.innerHTML = `<div class="msg">Nenhum resultado com esses filtros.</div>`;
     return;
   }
+  const rows = state.listings
+    .map((e, i) => {
+      const p = e.listing?.price;
+      const price = p ? `${esc(p.amount)} ${esc(CUR[p.currency] || p.currency)}` : "sem preço";
+      const acc = e.listing?.account?.name || "";
+      return `<tr data-i="${i}"><td class="c-pr ${esc(p?.currency || "")}">${price}</td><td class="c-lv">${e.item?.ilvl ?? ""}</td><td class="c-ac">${esc(acc)}</td><td class="c-tm">${esc(timeAgo(e.listing?.indexed))}</td></tr>`;
+    })
+    .join("");
+  const more = state.ids.length > state.listings.length ? `<button class="more" id="more">Carregar mais (${state.listings.length} de ${state.ids.length})</button>` : "";
   el.results.innerHTML =
-    `<div class="msg">${esc(total)} resultados (mostrando ${entries.length}, mais baratos primeiro)</div>` +
-    entries
-      .map((e, i) => {
-        const it = e.item || {};
-        const nm = cleanMarkup([it.name, it.typeLine].filter(Boolean).join(" "));
-        return `<div class="row" data-i="${i}">${it.icon ? `<img src="${esc(it.icon)}" alt="" />` : ""}<span class="nm">${esc(nm)}</span><span class="lv">${it.ilvl ? esc(it.ilvl) : ""}</span><span class="pr">${esc(priceText(e.listing))}</span></div>`;
-      })
-      .join("");
+    `<div class="msg">${esc(state.total)} resultados · mais baratos primeiro</div>` +
+    `<table class="res"><thead><tr><th class="c-pr">Preço</th><th class="c-lv">iLvl</th><th>Conta</th><th class="c-tm" style="text-align:right">Anunciado</th></tr></thead><tbody>${rows}</tbody></table>` +
+    more;
 }
+el.results.addEventListener("click", (e) => { if (e.target.id === "more") loadMore(); });
 
 /* ---------- tooltip com o item completo ---------- */
 function fillValues(name, values, mode) {
-  const vals = (values || []).map((v) => cleanMarkup(v[0]));
+  const vals = (values || []).map((v) => cleanMarkup(Array.isArray(v) ? v[0] : v));
   if (mode === 3) return name.replace(/%(\d+)/g, (_, n) => vals[Number(n)] ?? "");
   return vals.length ? `${name}: ${vals.join(", ")}` : name;
 }
 
 function tipHtml(entry) {
   const it = entry.item || {};
-  const block = (cls, arr) => (arr || []).map((m) => `<div class="${cls}">${esc(cleanMarkup(m))}</div>`).join("");
-  const props = (it.properties || []).map((p) => `<div class="prop">${esc(fillValues(cleanMarkup(p.name), p.values, p.displayMode))}</div>`).join("");
-  const reqs = (it.requirements || []).map((p) => esc(fillValues(cleanMarkup(p.name), p.values, p.displayMode))).join(", ");
+  const block = (cls, arr) => (arr || []).map((m) => `<div class="m ${cls}">${esc(modText(m))}</div>`).join("");
+  const props = (it.properties || []).map((p) => `<div class="prop">${esc(fillValues(cleanMarkup(p.name || ""), p.values, p.displayMode))}</div>`).join("");
+  const reqs = (it.requirements || []).map((p) => esc(fillValues(cleanMarkup(p.name || ""), p.values, p.displayMode))).join(", ");
   const parts = [
     props,
     reqs ? `<div class="req">Requer: ${reqs}</div>` : "",
@@ -174,27 +222,28 @@ function tipHtml(entry) {
     block("mod-e", it.desecratedMods),
     block("mod-e", it.explicitMods),
   ].filter(Boolean);
-  const seller = entry.listing?.account?.name ? `Vendedor: ${esc(entry.listing.account.name)}` : "";
+  const p = entry.listing?.price;
+  const seller = entry.listing?.account?.name ? `${esc(entry.listing.account.name)}${p ? ` · ${esc(p.amount)} ${esc(CUR[p.currency] || p.currency)}` : ""}` : "";
   return `<div class="tn rarity-${esc(it.rarity || "Normal")}">${esc(cleanMarkup(it.name || it.typeLine || ""))}</div>` +
     (it.name ? `<div class="tb">${esc(cleanMarkup(it.typeLine || ""))}</div>` : "") +
-    parts.map((p) => `<div class="sep"></div>${p}`).join("") +
-    (seller ? `<div class="seller">${seller} · ${esc(priceText(entry.listing))}</div>` : "");
+    parts.map((x) => `<div class="tsep"></div>${x}`).join("") +
+    (seller ? `<div class="seller">${seller}</div>` : "");
 }
 
 el.results.addEventListener("mouseover", (e) => {
-  const row = e.target.closest(".row");
-  if (!row) return;
+  const row = e.target.closest("tr[data-i]");
+  if (!row) { el.tip.hidden = true; return; }
   el.tip.innerHTML = tipHtml(state.listings[Number(row.dataset.i)]);
   el.tip.hidden = false;
 });
 el.results.addEventListener("mouseleave", () => { el.tip.hidden = true; });
-el.results.addEventListener("mouseout", (e) => { if (!e.relatedTarget?.closest?.(".row")) el.tip.hidden = true; });
 
 /* ---------- eventos gerais ---------- */
-getVersion().then((v) => { $("version").textContent = `v${v}`; });
-listen("update-status", (e) => setStatus(e.payload));
-listen("price-check", () => { runPriceCheck(); });
+tauri.app.getVersion().then((v) => { $("version").textContent = `v${v}`; });
+tauri.event.listen("update-status", (e) => setStatus(e.payload));
+tauri.event.listen("price-check", () => { runPriceCheck(); });
 $("hide").addEventListener("click", () => win.hide());
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") win.hide(); });
 
-loadLeagues().then(() => setStatus("Pronto."));
+loadFilters();
+fillLeagueSelect(el.league, trade, defaultLeague).then(() => setStatus("Pronto."));

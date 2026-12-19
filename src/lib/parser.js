@@ -20,6 +20,9 @@ export function statKey(s) {
     .toLowerCase();
 }
 
+// "50(40-50)" -> valor 50 com faixa 40-50
+const RANGE_RE = /(\d+(?:\.\d+)?)\((\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)\)/g;
+
 function numbersIn(line) {
   return (line.match(/\d+(?:\.\d+)?/g) || []).map(Number);
 }
@@ -59,33 +62,55 @@ export function parseItem(raw) {
     }
   });
 
+  let quality = null;
+  let reqLevel = null;
+  for (const sec of sections.slice(1)) {
+    for (const l of sec) {
+      const q = l.match(/^Quality:\s*\+?(\d+)%/);
+      if (q && quality === null) quality = Number(q[1]);
+      const r = l.match(/^Level:\s*(\d+)/) || l.match(/^Requires:?\s*Level\s*(\d+)/i);
+      if (r && reqLevel === null) reqLevel = Number(r[1]);
+    }
+  }
+
   const mods = [];
   if (ilvlSection >= 0) {
     for (const sec of sections.slice(ilvlSection + 1)) {
       for (const line of sec) {
         if (line.startsWith("{") || SKIP_RE.test(line)) continue;
         const tag = line.match(TAG_RE);
-        const kind = tag ? tag[1].toLowerCase() : "explicit";
-        const clean = line.replace(TAG_RE, "").trim();
+        let kind = tag ? tag[1].toLowerCase() : "explicit";
+        if (/^Grants Skill:/i.test(line)) kind = "skill";
+        const ranges = [];
+        const clean = line
+          .replace(TAG_RE, "")
+          .replace(RANGE_RE, (_, v, a, b) => {
+            ranges.push([Number(a), Number(b)]);
+            return v;
+          })
+          .trim();
         const nums = numbersIn(clean);
+        const avg = (arr) => arr.reduce((x, y) => x + y, 0) / arr.length;
         mods.push({
           raw: line,
           text: clean,
           kind,
           key: statKey(clean),
-          value: nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : null,
+          value: nums.length ? avg(nums) : null,
+          range: ranges.length ? [avg(ranges.map((r) => r[0])), avg(ranges.map((r) => r[1]))] : null,
           hasNumber: nums.length > 0,
         });
       }
     }
   }
 
-  return { itemClass, rarity, name, baseType, ilvl, mods };
+  return { itemClass, rarity, name, baseType, ilvl, quality, reqLevel, mods };
 }
 
 const KIND_TO_TYPES = {
   implicit: ["implicit"],
-  rune: ["rune"],
+  rune: ["rune", "explicit", "implicit"],
+  skill: ["skill", "implicit", "explicit"],
   enchant: ["enchant"],
   fractured: ["fractured", "explicit"],
   desecrated: ["desecrated", "explicit"],

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>OverlayPOE2 — Menu</title>
+  <link rel="stylesheet" href="theme.css" />
+  <link rel="stylesheet" href="menu.css" />
+</head>
+<body>
+  <main class="shell">
+    <nav class="side">
+      <div class="brand">OverlayPOE2</div>
+      <button class="nav active" data-page="home">Início</button>
+      <button class="nav" data-page="price">Price check</button>
+      <div class="grow"></div>
+      <div class="ver" id="version"></div>
+    </nav>
+
+    <div class="main">
+      <header class="titlebar" data-tauri-drag-region>
+        <span class="title" id="page-title" data-tauri-drag-region>Início</span>
+        <span class="version" data-tauri-drag-region></span>
+        <button class="close" id="hide" title="Fechar (Esc)">✕</button>
+      </header>
+
+      <div class="pages">
+        <section class="page" id="page-home">
+          <div class="box">
+            <h2>Overlay ativo</h2>
+            <p class="muted">Deixe o Path of Exile 2 em <b>Janela sem bordas</b> (Windowed Fullscreen) para o overlay aparecer por cima do jogo.</p>
+          </div>
+          <div class="box">
+            <h2>Atalhos</h2>
+            <table class="keys">
+              <tr><td><kbd>Ctrl</kbd> + <kbd>D</kbd></td><td>Price check do item sob o mouse</td></tr>
+              <tr><td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Espaço</kbd></td><td>Abrir / fechar este menu</td></tr>
+              <tr><td><kbd>Esc</kbd></td><td>Fechar a janela em foco</td></tr>
+            </table>
+          </div>
+          <div class="box">
+            <h2>Atualizações</h2>
+            <p class="muted" id="update-status">O overlay procura versões novas sozinho ao abrir.</p>
+            <button class="primary" id="check-update">Procurar atualizações</button>
+          </div>
+        </section>
+
+        <section class="page" id="page-price" hidden>
+          <div class="box">
+            <h2>Liga</h2>
+            <select id="s-league"></select>
+          </div>
+          <div class="box">
+            <h2>Filtros padrão da pesquisa</h2>
+            <label>Moeda do preço <select id="s-currency"></select></label>
+            <label>Status do vendedor <select id="s-status"></select></label>
+            <label>Anunciado há <select id="s-indexed"></select></label>
+            <p class="muted">Também dá para trocar direto na janela do price check; vale para os dois.</p>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+  <script type="module" src="menu.js"></script>
+</body>
+</html>

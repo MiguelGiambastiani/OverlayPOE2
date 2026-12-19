@@ -96,3 +96,41 @@ test("utilitários", () => {
   assert.equal(priceText(null), "sem preço");
   assert.equal(defaultLeague({ result: [{ id: "Standard" }, { id: "Hardcore" }, { id: "Fate of the Vaal" }] }), "Fate of the Vaal");
 });
+
+import { modText, timeAgo } from "../src/lib/format.js";
+
+test("lê valores no formato 50(40-50) e guarda a faixa", () => {
+  const it = parseItem(`Item Class: Staves\nRarity: Rare\nGlyph Gnarl\nRending Staff\n--------\nQuality: +20% (augmented)\n--------\nRequirements:\nLevel: 62\n--------\nItem Level: 81\n--------\nGrants Skill: Level 18 Soulrend\n--------\n+5 to Level of all Chaos Spell Skills\nGain 50(40-50)% of Damage as Extra Chaos Damage\nGain 33(28-35) Mana per enemy killed`);
+  assert.equal(it.quality, 20);
+  assert.equal(it.reqLevel, 62);
+  assert.deepEqual(it.mods.map((m) => m.kind), ["skill", "explicit", "explicit", "explicit"]);
+  assert.equal(it.mods[2].text, "Gain 50% of Damage as Extra Chaos Damage");
+  assert.equal(it.mods[2].value, 50);
+  assert.deepEqual(it.mods[2].range, [40, 50]);
+  const idx = buildStatIndex({ result: [{ id: "explicit", entries: [{ id: "explicit.stat_chaos", text: "Gain #% of Damage as Extra Chaos Damage", type: "explicit" }, { id: "explicit.stat_mana", text: "Gain # Mana per enemy killed", type: "explicit" }] }] });
+  assert.deepEqual(matchMods(it.mods, idx).filter((m) => m.statId).map((m) => m.statId), ["explicit.stat_chaos", "explicit.stat_mana"]);
+});
+
+test("filtros de moeda, status e data entram na busca", () => {
+  const it = parseItem(RARE);
+  const q = buildQuery(it, [], { status: "securable", currency: "divine", indexed: "1day" });
+  assert.equal(q.query.status.option, "securable");
+  assert.deepEqual(q.query.filters.trade_filters.filters, { price: { option: "divine" }, indexed: { option: "1day" } });
+  assert.equal(q.query.filters.type_filters.filters.rarity.option, "nonunique");
+  assert.equal(buildQuery(it, [], { currency: "any", indexed: "any" }).query.filters.trade_filters, undefined);
+});
+
+test("mod da API pode ser texto ou objeto", () => {
+  assert.equal(modText("+10 to [Strength|Strength]"), "+10 to Strength");
+  assert.equal(modText({ text: "+5 to Level" }), "+5 to Level");
+  assert.match(modText({ foo: 1 }), /foo/);
+  assert.equal(modText(null), "");
+});
+
+test("tempo relativo", () => {
+  const now = Date.parse("2026-12-19T12:00:00Z");
+  assert.equal(timeAgo("2026-12-19T11:59:40Z", now), "agora");
+  assert.equal(timeAgo("2026-12-19T11:30:00Z", now), "30 min atrás");
+  assert.equal(timeAgo("2026-12-19T07:00:00Z", now), "5h atrás");
+  assert.equal(timeAgo("2026-12-17T12:00:00Z", now), "2d atrás");
+});

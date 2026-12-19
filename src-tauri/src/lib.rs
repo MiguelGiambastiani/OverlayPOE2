@@ -8,8 +8,9 @@ use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut,
 use tauri_plugin_updater::UpdaterExt;
 
 const OVERLAY: &str = "overlay";
+const MENU: &str = "menu";
 
-/// Atalho para mostrar/ocultar o overlay: Ctrl+Shift+Espaço.
+/// Atalho para abrir/fechar o menu: Ctrl+Shift+Espaço.
 fn toggle_shortcut() -> Shortcut {
     Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::Space)
 }
@@ -50,8 +51,8 @@ fn price_check(app: AppHandle) {
     });
 }
 
-fn toggle_overlay(app: &AppHandle) {
-    if let Some(win) = app.get_webview_window(OVERLAY) {
+fn toggle_window(app: &AppHandle, label: &str) {
+    if let Some(win) = app.get_webview_window(label) {
         if win.is_visible().unwrap_or(false) {
             let _ = win.hide();
         } else {
@@ -77,6 +78,14 @@ async fn check_for_update(app: AppHandle) -> tauri_plugin_updater::Result<()> {
     Ok(())
 }
 
+/// Chamado pelo botão "Procurar atualizações" do menu.
+#[tauri::command]
+async fn check_updates(app: AppHandle) {
+    if let Err(e) = check_for_update(app.clone()).await {
+        let _ = app.emit("update-status", format!("Erro ao atualizar: {e}"));
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -91,18 +100,19 @@ pub fn run() {
                         return;
                     }
                     if shortcut == &toggle_shortcut() {
-                        toggle_overlay(app);
+                        toggle_window(app, MENU);
                     } else if shortcut == &pricecheck_shortcut() {
                         price_check(app.clone());
                     }
                 })
                 .build(),
         )
+        .invoke_handler(tauri::generate_handler![check_updates])
         .setup(|app| {
             app.global_shortcut().register(toggle_shortcut())?;
             app.global_shortcut().register(pricecheck_shortcut())?;
 
-            let toggle = MenuItem::with_id(app, "toggle", "Mostrar/ocultar (Ctrl+Shift+Espaço)", true, None::<&str>)?;
+            let toggle = MenuItem::with_id(app, "toggle", "Abrir/fechar menu (Ctrl+Shift+Espaço)", true, None::<&str>)?;
             let update = MenuItem::with_id(app, "update", "Procurar atualizações", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Sair", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&toggle, &update, &quit])?;
@@ -111,7 +121,7 @@ pub fn run() {
                 .tooltip("OverlayPOE2")
                 .menu(&menu)
                 .on_menu_event(|app, event| match event.id.as_ref() {
-                    "toggle" => toggle_overlay(app),
+                    "toggle" => toggle_window(app, MENU),
                     "update" => {
                         let handle = app.clone();
                         tauri::async_runtime::spawn(async move {

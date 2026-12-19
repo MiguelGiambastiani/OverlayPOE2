@@ -2,8 +2,8 @@
 
 const EQUIPMENT_RARITIES = new Set(["Rare", "Magic", "Normal"]);
 
-export function buildQuery(item, mods) {
-  const query = { status: { option: "online" } };
+export function buildQuery(item, mods, opts = {}) {
+  const query = { status: { option: opts.status || "online" } };
 
   if (item.rarity === "Unique" && item.name !== item.baseType) {
     query.name = item.name;
@@ -14,6 +14,13 @@ export function buildQuery(item, mods) {
 
   if (EQUIPMENT_RARITIES.has(item.rarity) && item.ilvl !== null) {
     query.filters = { type_filters: { filters: { rarity: { option: "nonunique" } } } };
+  }
+
+  const tradeFilters = {};
+  if (opts.currency && opts.currency !== "any") tradeFilters.price = { option: opts.currency };
+  if (opts.indexed && opts.indexed !== "any") tradeFilters.indexed = { option: opts.indexed };
+  if (Object.keys(tradeFilters).length) {
+    query.filters = { ...(query.filters || {}), trade_filters: { filters: tradeFilters } };
   }
 
   const filters = mods
