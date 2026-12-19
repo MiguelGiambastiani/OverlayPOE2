@@ -40,6 +40,7 @@ export function createTradeClient(fetchFn, storage) {
   return {
     stats: () => cached("stats", "/data/stats"),
     items: () => cached("items", "/data/items"),
+    filters: () => cached("filters", "/data/filters"),
     leagues: () => cached("leagues", "/data/leagues"),
 
     async search(league, body) {

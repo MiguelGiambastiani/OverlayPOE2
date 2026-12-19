@@ -115,28 +115,64 @@ fn pause_shortcuts(app: AppHandle) {
     let _ = app.global_shortcut().unregister_all();
 }
 
-/// Procura uma versão nova nas Releases do GitHub; se houver, baixa, instala e reinicia.
-async fn check_for_update(app: AppHandle) -> tauri_plugin_updater::Result<()> {
-    let _ = app.emit("update-status", "Procurando atualizações…");
-    match app.updater()?.check().await? {
-        Some(update) => {
-            let _ = app.emit("update-status", format!("Baixando versão {}…", update.version));
-            update.download_and_install(|_, _| {}, || {}).await?;
-            app.restart();
+/// Versão nova já encontrada (a barra do menu consulta isto ao abrir).
+struct PendingUpdate(Mutex<Option<String>>);
+
+/// Procura uma versão nova nas Releases do GitHub e avisa o menu. Não instala nada sozinho.
+async fn check_update_status(app: AppHandle) {
+    let result = match app.updater() {
+        Ok(updater) => updater.check().await,
+        Err(e) => {
+            let _ = app.emit("update-status", format!("Erro ao procurar atualização: {e}"));
+            return;
         }
-        None => {
+    };
+    match result {
+        Ok(Some(update)) => {
+            *app.state::<PendingUpdate>().0.lock().unwrap() = Some(update.version.clone());
+            let _ = app.emit("update-available", update.version.clone());
+            let _ = app.emit("update-status", format!("Atualização disponível: versão {}.", update.version));
+        }
+        Ok(None) => {
             let _ = app.emit("update-status", "Você está na versão mais recente.");
         }
+        Err(e) => {
+            let _ = app.emit("update-status", format!("Erro ao procurar atualização: {e}"));
+        }
     }
-    Ok(())
 }
 
-/// Chamado pelo botão "Procurar atualizações" do menu.
+/// Botão "Procurar atualizações" do menu.
 #[tauri::command]
 async fn check_updates(app: AppHandle) {
-    if let Err(e) = check_for_update(app.clone()).await {
-        let _ = app.emit("update-status", format!("Erro ao atualizar: {e}"));
-    }
+    let _ = app.emit("update-status", "Procurando atualizações…");
+    check_update_status(app).await;
+}
+
+/// Versão nova já encontrada, se houver.
+#[tauri::command]
+fn pending_update(app: AppHandle) -> Option<String> {
+    app.state::<PendingUpdate>().0.lock().unwrap().clone()
+}
+
+/// Botão "Reiniciar para atualizar": baixa, instala e reinicia o app.
+#[tauri::command]
+async fn install_update(app: AppHandle) -> Result<(), String> {
+    let _ = app.emit("update-status", "Baixando atualização…");
+    let found = app
+        .updater()
+        .map_err(|e| e.to_string())?
+        .check()
+        .await
+        .map_err(|e| e.to_string())?;
+    let Some(update) = found else {
+        return Err("Nenhuma atualização disponível.".into());
+    };
+    update
+        .download_and_install(|_, _| {}, || {})
+        .await
+        .map_err(|e| e.to_string())?;
+    app.restart();
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -146,6 +182,7 @@ pub fn run() {
             price: Mutex::new(default_price()),
             menu: Mutex::new(default_menu()),
         })
+        .manage(PendingUpdate(Mutex::new(None)))
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_clipboard_manager::init())
@@ -172,6 +209,8 @@ pub fn run() {
         )
         .invoke_handler(tauri::generate_handler![
             check_updates,
+            pending_update,
+            install_update,
             set_shortcuts,
             pause_shortcuts
         ])
@@ -199,9 +238,8 @@ pub fn run() {
                     "update" => {
                         let handle = app.clone();
                         tauri::async_runtime::spawn(async move {
-                            if let Err(e) = check_for_update(handle.clone()).await {
-                                let _ = handle.emit("update-status", format!("Erro ao atualizar: {e}"));
-                            }
+                            let _ = handle.emit("update-status", "Procurando atualizações…");
+                            check_update_status(handle).await;
                         });
                     }
                     "quit" => app.exit(0),
@@ -212,10 +250,12 @@ pub fn run() {
             }
             tray.build(app)?;
 
+            // Procura atualização ao abrir e depois a cada 20 minutos.
             let handle = app.handle().clone();
-            tauri::async_runtime::spawn(async move {
-                if let Err(e) = check_for_update(handle.clone()).await {
-                    let _ = handle.emit("update-status", format!("Erro ao atualizar: {e}"));
+            std::thread::spawn(move || -> () {
+                loop {
+                    tauri::async_runtime::block_on(check_update_status(handle.clone()));
+                    std::thread::sleep(std::time::Duration::from_secs(20 * 60));
                 }
             });
 

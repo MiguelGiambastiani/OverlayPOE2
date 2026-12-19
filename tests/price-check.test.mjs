@@ -156,3 +156,60 @@ test("atalhos: rótulo e captura de teclas", () => {
   assert.ok(comboFromEvent({ code: "KeyD", altKey: false, ctrlKey: false, shiftKey: false, metaKey: false }).error);
   assert.ok(comboFromEvent({ code: "Escape", altKey: true, ctrlKey: false, shiftKey: false, metaKey: false }).error);
 });
+
+import { buildFilterIndex, matchProps, resolveBase } from "../src/lib/parser.js";
+
+const WAYSTONE = `Item Class: Waystones
+Rarity: Rare
+Ancestral Expedition
+Waystone (Tier 15)
+--------
+Monster Level: 79
+Revives Available: 0
+Item Rarity: +15% (augmented)
+Pack Size: +24% (augmented)
+Monster Rarity: +23%
+Waystone Drop Chance: +95% (augmented)
+--------
+Item Level: 82
+--------
+{ Prefix Modifier "Cruel" (Tier: 1) — Chaos }
+Monsters deal 16(15-19)% of Damage as Extra Chaos
+--------
+Corrupted`;
+
+const filtersJson = { result: [
+  { id: "type_filters", filters: [{ id: "category", option: { options: [{ id: "map", text: "Waystone" }, { id: "weapon", text: "Any Weapon" }] } }] },
+  { id: "map_filters", filters: [
+    { id: "map_tier", text: "Waystone Tier", minMax: true },
+    { id: "map_packsize", text: "Pack Size", minMax: true },
+    { id: "map_iir", text: "Item Rarity", minMax: true },
+    { id: "map_bonus", text: "Waystone Drop Chance", minMax: true },
+    { id: "map_blighted", text: "Blighted", option: {} } ] },
+] };
+
+test("waystone: status de cima viram filtros pesquisáveis", () => {
+  const it = parseItem(WAYSTONE);
+  assert.equal(it.baseType, "Waystone");
+  assert.equal(it.baseTypeRaw, "Waystone (Tier 15)");
+  assert.deepEqual(it.props.map((p) => [p.label, p.value]), [["Waystone Tier", 15], ["Monster Level", 79], ["Revives Available", 0], ["Item Rarity", 15], ["Pack Size", 24], ["Monster Rarity", 23], ["Waystone Drop Chance", 95]]);
+  assert.equal(it.props[3].text, "Item Rarity: +15%");
+  const idx = buildFilterIndex(filtersJson);
+  const props = matchProps(it.props, idx);
+  assert.deepEqual(props.map((p) => p.filterId), ["map_tier", null, null, "map_iir", "map_packsize", null, "map_bonus"]);
+  props[0].enabled = true; props[4].enabled = true; props[4].min = 20;
+  const q = buildQuery({ ...it, category: "map", baseType: "" }, [], {}, props).query;
+  assert.equal(q.type, undefined);
+  assert.deepEqual(q.filters.map_filters.filters, { map_tier: { min: 15, max: 15 }, map_packsize: { min: 20 } });
+  assert.equal(q.filters.type_filters.filters.category.option, "map");
+});
+
+test("tipo desconhecido cai para a categoria da classe do item", () => {
+  const it = parseItem(WAYSTONE);
+  const idx = buildFilterIndex(filtersJson);
+  assert.equal(resolveBase(it, new Set(["Waystone (Tier 15)"]), idx).baseType, "Waystone (Tier 15)");
+  assert.equal(resolveBase(it, new Set(["Waystone"]), idx).baseType, "Waystone");
+  const r = resolveBase(it, new Set(["Outra Base"]), idx);
+  assert.equal(r.category, "map");
+  assert.equal(r.baseType, "");
+});

@@ -23,6 +23,25 @@ $("check-update").addEventListener("click", () => {
   $("update-status").textContent = "Procurando atualizações…";
   invoke("check_updates");
 });
+
+/* ---------- barra "atualização disponível" ---------- */
+function showUpdate(version) {
+  $("updatebar").hidden = false;
+  $("updatebar-text").textContent = `Atualização disponível${version ? ` (versão ${version})` : ""}`;
+}
+tauri.event.listen("update-available", (e) => showUpdate(e.payload));
+invoke("pending_update").then((v) => { if (v) showUpdate(v); }).catch(() => {});
+$("install-update").addEventListener("click", async () => {
+  const btn = $("install-update");
+  btn.disabled = true;
+  $("updatebar-text").textContent = "Baixando a atualização… o overlay vai reiniciar sozinho.";
+  try {
+    await invoke("install_update");
+  } catch (e) {
+    $("updatebar-text").textContent = String(e);
+    btn.disabled = false;
+  }
+});
 $("hide").addEventListener("click", () => win.hide());
 
 /* ---------- atalhos ---------- */
@@ -40,8 +59,6 @@ function renderKeys() {
   }
   $("home-price").innerHTML = kbd(getSetting("hotkeyPrice"));
   $("home-menu").innerHTML = kbd(getSetting("hotkeyMenu"));
-  const noAlt = !getSetting("hotkeyPrice").split("+").includes("Alt");
-  if (noAlt && !$("keys-msg").textContent) say("Atenção: este atalho do price check não usa Alt.", false);
 }
 
 function say(text, isError) {
@@ -104,7 +121,7 @@ document.addEventListener("keydown", async (e) => {
     if (r.combo === getSetting(other)) return say("Esse atalho já é usado pelo outro comando.", true);
     recording = null;
     const ok = await applyShortcuts({ [key]: r.combo });
-    if (ok) say(key === "hotkeyPrice" && !r.combo.split("+").includes("Alt") ? "Salvo. Atenção: sem Alt o price check pode vir incompleto." : "Atalho salvo.", false);
+    if (ok) say("Atalho salvo.", false);
     renderKeys();
     return;
   }

@@ -5,7 +5,7 @@ Overlay para Path of Exile 2, feito com [Tauri 2](https://tauri.app) (Rust + HTM
 ## Instalar
 
 Baixe o `OverlayPOE2_x.y.z_x64-setup.exe` da [última Release](https://github.com/MiguelGiambastiani/OverlayPOE2/releases/latest) e rode.
-Depois disso o overlay se atualiza sozinho toda vez que é aberto.
+Depois disso o overlay procura versões novas ao abrir e a cada 20 minutos. Quando acha, aparece uma barra no fim do menu com **Reiniciar para atualizar**.
 
 Deixe o jogo em **Janela sem bordas** (Windowed Fullscreen) para o overlay aparecer por cima.
 
@@ -21,13 +21,13 @@ O ícone na bandeja do Windows tem as opções de mostrar/ocultar, procurar atua
 
 ## Price check
 
-Aperte `Alt + E` com o mouse sobre um item. O overlay mostra o item com os mods em linhas clicáveis: clique para incluir o mod na busca (o valor mínimo aparece ao lado e pode ser editado) e a pesquisa roda sozinha. Embaixo, a tabela com os anúncios mais baratos (preço, iLvl, conta, tempo), com "Carregar mais". Passe o mouse numa linha para ver o item completo. Dá para filtrar por moeda, status do vendedor e data. Moedas, únicos e gemas pesquisam sozinhos. A liga fica no canto da barra de cima.
+Aperte `Alt + E` com o mouse sobre um item. O overlay mostra o item com os mods em linhas clicáveis: clique para incluir o mod na busca (o valor mínimo aparece ao lado e pode ser editado) e a pesquisa roda sozinha. Embaixo, a tabela com os anúncios mais baratos (preço, iLvl, conta, tempo), com "Carregar mais". Passe o mouse numa linha para ver o item completo. Dá para filtrar por moeda, status do vendedor e data. Os status de cima do item (Pack Size, Item Rarity, Waystone Tier, Armour…) também são clicáveis quando o trade tem filtro para eles. Moedas, únicos e gemas pesquisam sozinhos. A liga fica no canto da barra de cima.
 
 O menu (`Ctrl + Shift + Espaço`) tem a tela inicial (atalhos e atualização) e, embaixo, **Atalhos** (trocar as teclas) e **Opções** (liga e filtros padrão).
 
 O atalho envia um único `Ctrl + Alt + C` ao jogo, a cópia avançada que traz o tier de cada mod (P1, S2…). Uma tecla = uma ação.
 
-Os atalhos podem ser trocados no menu, em **Atalhos**. Recomenda-se manter o Alt no atalho do price check; sem ele o jogo pode não entregar os dados completos do item.
+Os atalhos podem ser trocados no menu, em **Atalhos**.
 
 Testes da leitura do item e da busca: `node --test tests/price-check.test.mjs`.
 

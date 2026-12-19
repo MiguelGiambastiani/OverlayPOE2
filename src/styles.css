@@ -28,6 +28,8 @@
 .line .tier.P { color: #e58a7a; }
 .line .tier.S { color: #6fa8e8; }
 .line .tier.t1 { filter: brightness(1.35); text-shadow: 0 0 6px currentColor; }
+.line.k-prop .lt { color: #cfc4ab; }
+.line.k-prop:not(.can) .lt { color: var(--muted); }
 .line.can { cursor: pointer; }
 .line.can:hover { background: rgba(143, 143, 255, 0.12); }
 .line.on { background: rgba(120, 120, 200, 0.32); outline: 1px solid rgba(160, 160, 255, 0.55); }

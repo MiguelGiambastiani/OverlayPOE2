@@ -2,35 +2,48 @@
 
 const EQUIPMENT_RARITIES = new Set(["Rare", "Magic", "Normal"]);
 
-export function buildQuery(item, mods, opts = {}) {
+export function buildQuery(item, mods, opts = {}, props = []) {
   const query = { status: { option: opts.status || "online" } };
 
   if (item.rarity === "Unique" && item.name !== item.baseType) {
     query.name = item.name;
     query.type = item.baseType;
-  } else {
+  } else if (item.baseType) {
     query.type = item.baseType;
   }
 
+  const f = {};
   if (EQUIPMENT_RARITIES.has(item.rarity) && item.ilvl !== null) {
-    query.filters = { type_filters: { filters: { rarity: { option: "nonunique" } } } };
+    f.type_filters = { filters: { rarity: { option: "nonunique" } } };
+  }
+  if (item.category) {
+    f.type_filters ||= { filters: {} };
+    f.type_filters.filters.category = { option: item.category };
   }
 
   const tradeFilters = {};
   if (opts.currency && opts.currency !== "any") tradeFilters.price = { option: opts.currency };
   if (opts.indexed && opts.indexed !== "any") tradeFilters.indexed = { option: opts.indexed };
-  if (Object.keys(tradeFilters).length) {
-    query.filters = { ...(query.filters || {}), trade_filters: { filters: tradeFilters } };
+  if (Object.keys(tradeFilters).length) f.trade_filters = { filters: tradeFilters };
+
+  // status de cima do item (Pack Size, Item Rarity, Waystone Tier…)
+  for (const p of props) {
+    if (!p.enabled || !p.filterId) continue;
+    const range = {};
+    if (p.min !== null && p.min !== "" && !Number.isNaN(Number(p.min))) range.min = Number(p.min);
+    if (p.exact && range.min !== undefined) range.max = range.min;
+    (f[p.group] ||= { filters: {} }).filters[p.filterId] = range;
   }
+  if (Object.keys(f).length) query.filters = f;
 
   const filters = mods
     .filter((m) => m.enabled && m.statId)
     .map((m) => {
-      const f = { id: m.statId, disabled: false };
+      const x = { id: m.statId, disabled: false };
       if (m.min !== null && m.min !== "" && !Number.isNaN(Number(m.min))) {
-        f.value = { min: Number(m.min) };
+        x.value = { min: Number(m.min) };
       }
-      return f;
+      return x;
     });
   if (filters.length) query.stats = [{ type: "and", filters }];
 

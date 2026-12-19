@@ -1,4 +1,4 @@
-import { parseItem, buildStatIndex, matchMods, findBaseType, cleanMarkup } from "./lib/parser.js";
+import { parseItem, buildStatIndex, matchMods, findBaseType, cleanMarkup, buildFilterIndex, matchProps, resolveBase } from "./lib/parser.js";
 import { buildQuery, shouldAutoSearch } from "./lib/query.js";
 import { createTradeClient, baseTypesFrom, defaultLeague } from "./lib/trade.js";
 import { modText, timeAgo } from "./lib/format.js";
@@ -17,7 +17,7 @@ const W = 440;
 const maxH = Math.floor(window.screen.availHeight * 0.92);
 el.panel.style.maxHeight = `${maxH - 2}px`;
 
-const state = { item: null, mods: [], searchId: "", ids: [], listings: [], total: 0, token: 0 };
+const state = { item: null, mods: [], props: [], searchId: "", ids: [], listings: [], total: 0, token: 0 };
 let data = null;
 let positioned = false;
 
@@ -34,8 +34,13 @@ new ResizeObserver(() => {
 async function loadData() {
   if (data) return data;
   setStatus("Carregando dados do trade…");
-  const [stats, items] = await Promise.all([trade.stats(), trade.items()]);
-  data = { statIndex: buildStatIndex(stats), baseTypes: baseTypesFrom(items) };
+  const [stats, items, filters] = await Promise.all([
+    trade.stats(),
+    trade.items(),
+    trade.filters().catch(() => ({ result: [] })), // sem isso só os status de cima ficam sem filtro
+  ]);
+  const baseTypes = baseTypesFrom(items);
+  data = { statIndex: buildStatIndex(stats), baseTypes, knownBases: new Set(baseTypes), filterIndex: buildFilterIndex(filters) };
   return data;
 }
 
@@ -78,11 +83,14 @@ async function runPriceCheck() {
   el.tip.hidden = true;
   state.token++;
   try {
-    const { statIndex, baseTypes } = await loadData();
+    const { statIndex, baseTypes, knownBases, filterIndex } = await loadData();
     if (item.rarity === "Magic") item = { ...item, baseType: findBaseType(item.name, baseTypes) };
+    item = resolveBase(item, knownBases, filterIndex);
     state.mods = matchMods(item.mods, statIndex);
+    state.props = matchProps(item.props, filterIndex);
   } catch (e) {
     state.mods = [];
+    state.props = matchProps(item.props, { byLabel: new Map(), categories: new Map() });
     setStatus(`Não consegui carregar os dados do trade: ${e.message}`);
   }
   state.item = item;
@@ -94,7 +102,7 @@ async function runPriceCheck() {
   await showOverlay();
 
   if (shouldAutoSearch(item)) runSearch();
-  else setStatus(item.advanced ? "Clique nos mods que importam; a pesquisa roda sozinha." : "Item sem tiers. Use um atalho com Alt para ver P1, S2…");
+  else setStatus("Clique nos mods que importam; a pesquisa roda sozinha.");
 }
 
 /* ---------- cartão do item ---------- */
@@ -106,7 +114,8 @@ function renderCard() {
   el.card.hidden = false;
   $("plate").className = `plate rarity-${it.rarity}`;
   $("plate-name").textContent = it.name;
-  $("plate-base").textContent = it.name !== it.baseType ? it.baseType : "";
+  const shownBase = it.baseTypeRaw || it.baseType;
+  $("plate-base").textContent = it.name !== shownBase ? shownBase : "";
   $("meta").textContent = [it.ilvl ? `iLvl ${it.ilvl}` : "", it.quality ? `Qualidade +${it.quality}%` : "", it.reqLevel ? `Requer nível ${it.reqLevel}` : ""].filter(Boolean).join(" · ");
   renderLines();
 }
@@ -114,6 +123,11 @@ function renderCard() {
 function renderLines() {
   let html = "";
   let prev = null;
+  state.props.forEach((p, i) => {
+    const min = p.enabled && p.min !== null ? `<input class="min" type="number" data-pmin="${i}" value="${p.min}" title="Valor mínimo" />` : "";
+    html += `<div class="line k-prop${p.filterId ? " can" : ""}${p.enabled ? " on" : ""}" data-p="${i}"><span class="tier"></span><span class="lt">${esc(p.text)}</span>${min}</div>`;
+  });
+  if (state.props.length && state.mods.length) html += `<div class="sep"></div>`;
   state.mods.forEach((m, i) => {
     const g = groupOf(m.kind);
     if (prev !== null && g !== prev) html += `<div class="sep"></div>`;
@@ -130,15 +144,17 @@ el.lines.addEventListener("click", (e) => {
   if (e.target.closest("input")) return;
   const line = e.target.closest(".line.can");
   if (!line) return;
-  const m = state.mods[Number(line.dataset.i)];
+  const m = line.dataset.p !== undefined ? state.props[Number(line.dataset.p)] : state.mods[Number(line.dataset.i)];
   m.enabled = !m.enabled;
   renderLines();
   scheduleSearch();
 });
 el.lines.addEventListener("input", (e) => {
   const t = e.target;
-  if (t.dataset.min === undefined) return;
-  state.mods[Number(t.dataset.min)].min = t.value === "" ? null : Number(t.value);
+  const value = t.value === "" ? null : Number(t.value);
+  if (t.dataset.pmin !== undefined) state.props[Number(t.dataset.pmin)].min = value;
+  else if (t.dataset.min !== undefined) state.mods[Number(t.dataset.min)].min = value;
+  else return;
   scheduleSearch(900);
 });
 
@@ -157,7 +173,7 @@ async function runSearch() {
   el.results.innerHTML = `<div class="msg">Pesquisando…</div>`;
   setStatus("Pesquisando no trade…");
   try {
-    const body = buildQuery(state.item, state.mods, { status: getSetting("status"), currency: getSetting("currency"), indexed: getSetting("indexed") });
+    const body = buildQuery(state.item, state.mods, { status: getSetting("status"), currency: getSetting("currency"), indexed: getSetting("indexed") }, state.props);
     const league = el.league.value || "Standard";
     const res = await trade.search(league, body);
     const first = await trade.listings(res.id, (res.result || []).slice(0, 10));

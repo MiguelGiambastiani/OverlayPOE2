@@ -46,6 +46,9 @@ function numbersIn(line) {
   return (line.match(/\d+(?:\.\d+)?/g) || []).map(Number);
 }
 
+const PROP_RE = /^([A-Za-z][A-Za-z' ]*?):\s*([+-]?\d+(?:[.,]\d+)?)\s*(%?)\s*(?:\(.*\))?$/;
+const PROP_SKIP = /^(Level|Str|Dex|Int|Item Level|Stack Size)$/i;
+
 export function parseItem(raw) {
   if (!raw) return null;
   const text = String(raw).replace(/\r/g, "").trim();
@@ -68,6 +71,10 @@ export function parseItem(raw) {
   let name = names[0];
   let baseType = names[0];
   if ((rarity === "Rare" || rarity === "Unique") && names.length >= 2) baseType = names[1];
+  // "Waystone (Tier 15)" -> base "Waystone" + status "Waystone Tier: 15"
+  const baseTypeRaw = baseType;
+  const tierMatch = baseType.match(/^(.*?)\s*\(Tier (\d+)\)$/i);
+  if (tierMatch) baseType = tierMatch[1];
 
   let ilvl = null;
   let ilvlSection = -1;
@@ -80,6 +87,24 @@ export function parseItem(raw) {
       }
     }
   });
+
+  const props = [];
+  if (tierMatch) props.push({ label: `${tierMatch[1]} Tier`, value: Number(tierMatch[2]), percent: false, text: `${tierMatch[1]} Tier: ${tierMatch[2]}`, exact: true });
+  const propLimit = ilvlSection >= 0 ? ilvlSection : sections.length;
+  for (const sec of sections.slice(1, propLimit)) {
+    if (/^Requirements:?$/i.test(sec[0])) continue;
+    for (const l of sec) {
+      const m = l.match(PROP_RE);
+      if (!m || PROP_SKIP.test(m[1].trim())) continue;
+      props.push({
+        label: m[1].trim(),
+        value: Number(m[2].replace(",", ".")),
+        percent: m[3] === "%",
+        text: l.replace(/\s*\((augmented|unmodifiable)\)/gi, ""),
+        exact: false,
+      });
+    }
+  }
 
   let quality = null;
   let reqLevel = null;
@@ -132,7 +157,7 @@ export function parseItem(raw) {
   }
 
   const advanced = /^\{.*\}$/m.test(text); // cópia avançada traz tier de cada mod
-  return { itemClass, rarity, name, baseType, ilvl, quality, reqLevel, advanced, mods };
+  return { itemClass, rarity, name, baseType, baseTypeRaw, ilvl, quality, reqLevel, advanced, props, mods };
 }
 
 const KIND_TO_TYPES = {
@@ -191,4 +216,45 @@ export function findBaseType(line, baseTypes) {
     if (b.length > best.length && line.includes(b)) best = b;
   }
   return best || line;
+}
+
+const norm = (t) => cleanMarkup(String(t)).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+/** Índice dos filtros do trade (JSON de /data/filters): rótulo -> { group, id }, e categorias. */
+export function buildFilterIndex(filtersJson) {
+  const byLabel = new Map();
+  const categories = new Map();
+  for (const group of filtersJson?.result || []) {
+    for (const f of group.filters || []) {
+      if (f.minMax && !byLabel.has(norm(f.text))) byLabel.set(norm(f.text), { group: group.id, id: f.id });
+      if (f.id === "category") {
+        for (const o of f.option?.options || []) if (o.id) categories.set(norm(o.text || o.id), o.id);
+      }
+    }
+  }
+  return { byLabel, categories };
+}
+
+/** Liga cada status do item ao filtro do trade (quando existe) e prepara o valor mínimo. */
+export function matchProps(props, index) {
+  return (props || []).map((p) => {
+    const hit = index.byLabel.get(norm(p.label));
+    return {
+      ...p,
+      group: hit?.group ?? null,
+      filterId: hit?.id ?? null,
+      min: hit ? Math.floor(p.value) : null,
+      enabled: false,
+    };
+  });
+}
+
+/** Item de tipo desconhecido na lista de bases: tenta pesquisar pela categoria da classe do item. */
+export function resolveBase(item, knownBases, index) {
+  if (item.rarity === "Unique") return item;
+  if (knownBases.has(item.baseTypeRaw)) return { ...item, baseType: item.baseTypeRaw };
+  if (knownBases.has(item.baseType)) return item;
+  const cls = norm(item.itemClass);
+  const cat = index.categories.get(cls) || index.categories.get(cls.replace(/s$/, ""));
+  return cat ? { ...item, baseType: "", category: cat } : item;
 }

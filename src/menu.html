@@ -41,17 +41,9 @@
             </table>
             <p class="muted">Para mudar, abra <b>Atalhos</b> no canto de baixo.</p>
           </div>
-          <div class="box">
-            <h2>Atualizações</h2>
-            <p class="muted" id="update-status">O overlay procura versões novas sozinho ao abrir.</p>
-            <button class="primary" id="check-update">Procurar atualizações</button>
-          </div>
         </section>
 
         <section class="page" id="page-keys" hidden>
-          <div class="warn">
-            <b>Aviso:</b> use <b>Alt</b> no atalho do price check (como <kbd>Alt</kbd> + <kbd>E</kbd>). Com atalhos sem Alt, o jogo pode não entregar os dados completos do item (como os tiers dos mods) e o price check pode vir incompleto.
-          </div>
           <div class="box">
             <h2>Atalhos</h2>
             <div class="keyrow">
@@ -81,7 +73,17 @@
             <label>Anunciado há <select id="s-indexed"></select></label>
             <p class="muted">Também dá para trocar direto na janela do price check; vale para os dois.</p>
           </div>
+          <div class="box">
+            <h2>Atualizações</h2>
+            <p class="muted" id="update-status">O overlay procura versões novas ao abrir e a cada 20 minutos.</p>
+            <button class="primary" id="check-update">Procurar atualizações</button>
+          </div>
         </section>
+      </div>
+
+      <div class="updatebar" id="updatebar" hidden>
+        <span id="updatebar-text">Atualização disponível</span>
+        <button class="primary" id="install-update">Reiniciar para atualizar</button>
       </div>
     </div>
   </main>
