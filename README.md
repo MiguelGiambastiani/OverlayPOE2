@@ -30,8 +30,8 @@ Testes da leitura do item e da busca: `node --test tests/price-check.test.mjs`.
 ## Como uma versão nova é publicada
 
 1. Aumentar a versão em `src-tauri/tauri.conf.json` e `src-tauri/Cargo.toml` (e `package.json`).
-2. Commitar e enviar uma tag `vX.Y.Z` com a mesma versão.
-3. O workflow `.github/workflows/release.yml` compila o `.exe` no Windows, assina a atualização e publica a Release com o `latest.json`.
+2. Commitar e enviar para o `main`.
+3. O workflow `.github/workflows/release.yml` vê que a versão é nova, compila o `.exe` no Windows, assina a atualização e publica a Release `vX.Y.Z` com o `latest.json`. Se a versão já foi publicada, ele não faz nada.
 
 ## Estrutura
 

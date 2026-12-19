@@ -1,14 +1,25 @@
 name: Release
 
-# Gera o instalador .exe e publica uma Release sempre que uma tag "v*" é enviada.
-# O app instalado lê o latest.json da Release mais recente e se atualiza sozinho.
+# Sempre que o código muda no main, o workflow lê a versão do tauri.conf.json.
+# Se ainda não existe uma Release para essa versão, compila o .exe no Windows,
+# assina a atualização e publica a Release (com o latest.json que o app usa para se atualizar).
+# Para lançar uma versão nova basta aumentar a versão e enviar para o main.
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+    paths:
+      - "src/**"
+      - "src-tauri/**"
+      - "package.json"
+      - ".github/workflows/release.yml"
   workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   build-windows:
@@ -16,19 +27,37 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Ler versão e ver se a Release já existe
+        id: ver
+        shell: bash
+        run: |
+          VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "A versão v$VERSION já foi publicada; nada a fazer."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/setup-node@v4
+        if: steps.ver.outputs.exists == 'false'
         with:
           node-version: 22
 
       - uses: dtolnay/rust-toolchain@stable
+        if: steps.ver.outputs.exists == 'false'
 
       - uses: swatinem/rust-cache@v2
+        if: steps.ver.outputs.exists == 'false'
         with:
           workspaces: "./src-tauri -> target"
 
       - run: npm install
+        if: steps.ver.outputs.exists == 'false'
 
       - uses: tauri-apps/tauri-action@v0
+        if: steps.ver.outputs.exists == 'false'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
