@@ -6,6 +6,15 @@
   "permissions": [
     "core:default",
     "core:window:allow-hide",
-    "core:window:allow-start-dragging"
+    "core:window:allow-set-size",
+    "core:window:allow-start-dragging",
+    "clipboard-manager:allow-read-text",
+    {
+      "identifier": "http:default",
+      "allow": [
+        { "url": "https://www.pathofexile.com/*" },
+        { "url": "https://web.poecdn.com/*" }
+      ]
+    }
   ]
 }

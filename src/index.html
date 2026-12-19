@@ -7,27 +7,37 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <main class="panel">
+  <main class="panel" id="panel">
     <header class="titlebar" data-tauri-drag-region>
-      <span class="title" data-tauri-drag-region>OverlayPOE2</span>
+      <span class="title" data-tauri-drag-region>Price check</span>
       <span class="version" id="version" data-tauri-drag-region></span>
-      <button class="close" id="hide" title="Ocultar (Ctrl+Shift+Espaço)">✕</button>
+      <select id="league" title="Liga"></select>
+      <button class="close" id="hide" title="Ocultar (Esc)">✕</button>
     </header>
 
-    <section class="body">
-      <p class="lead">Overlay ativo.</p>
-      <p class="hint">
-        <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Espaço</kbd> mostra e oculta esta janela.
-        Arraste pela barra de cima para mover.
-      </p>
-      <p class="hint">
-        Para funcionar por cima do jogo, deixe o PoE2 em <b>Janela sem bordas</b>
-        (Windowed Fullscreen).
-      </p>
+    <section id="idle" class="body">
+      <p class="lead">Passe o mouse sobre um item no jogo e aperte <kbd>Ctrl</kbd> + <kbd>D</kbd>.</p>
+      <p class="hint"><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Espaço</kbd> mostra e oculta o overlay. Deixe o PoE2 em <b>Janela sem bordas</b>.</p>
     </section>
+
+    <section id="item" class="item" hidden>
+      <div class="item-head">
+        <span id="item-name" class="item-name"></span>
+        <span id="item-base" class="item-base"></span>
+      </div>
+      <ul id="mods" class="mods"></ul>
+      <div class="actions">
+        <button id="search" class="primary">Pesquisar</button>
+        <span id="summary" class="summary"></span>
+      </div>
+    </section>
+
+    <section id="results" class="results" hidden></section>
+
+    <div id="tip" class="tip" hidden></div>
 
     <footer class="status" id="status">Iniciando…</footer>
   </main>
-  <script src="main.js"></script>
+  <script type="module" src="main.js"></script>
 </body>
 </html>

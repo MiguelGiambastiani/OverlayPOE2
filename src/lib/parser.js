@@ -1,0 +1,141 @@
+// Lê o texto copiado de um item do PoE2 (Ctrl+C) e o transforma em dados.
+
+const TAG_RE = /\s*\((implicit|enchant|rune|crafted|fractured|desecrated)\)\s*$/i;
+const SKIP_RE = /^(Corrupted|Unidentified|Mirrored|Split|Note:|Requires|Sockets:|Quality|Place into|Right click|Shift click)/i;
+
+/** Tira a marcação "[Stat|texto]" / "[texto]" que a API do PoE2 usa nos textos. */
+export function cleanMarkup(s) {
+  return String(s)
+    .replace(/\[([^\]|]+)\|([^\]]+)\]/g, "$2")
+    .replace(/\[([^\]]+)\]/g, "$1");
+}
+
+/** Troca os números por # e remove os "+", para comparar com os textos de stats da API. */
+export function statKey(s) {
+  return cleanMarkup(s)
+    .replace(/\d+(?:\.\d+)?/g, "#")
+    .replace(/\+/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+function numbersIn(line) {
+  return (line.match(/\d+(?:\.\d+)?/g) || []).map(Number);
+}
+
+export function parseItem(raw) {
+  if (!raw) return null;
+  const text = String(raw).replace(/\r/g, "").trim();
+  if (!/^Item Class:/m.test(text) || !/^Rarity:/m.test(text)) return null;
+
+  const sections = text
+    .split(/\n-{4,}\n/)
+    .map((s) => s.split("\n").map((l) => l.trim()).filter(Boolean));
+
+  let itemClass = "";
+  let rarity = "";
+  const names = [];
+  for (const l of sections[0]) {
+    if (l.startsWith("Item Class:")) itemClass = l.slice(11).trim();
+    else if (l.startsWith("Rarity:")) rarity = l.slice(7).trim();
+    else names.push(l);
+  }
+  if (!names.length) return null;
+
+  let name = names[0];
+  let baseType = names[0];
+  if ((rarity === "Rare" || rarity === "Unique") && names.length >= 2) baseType = names[1];
+
+  let ilvl = null;
+  let ilvlSection = -1;
+  sections.forEach((sec, i) => {
+    for (const l of sec) {
+      const m = l.match(/^Item Level:\s*(\d+)/);
+      if (m && ilvl === null) {
+        ilvl = Number(m[1]);
+        ilvlSection = i;
+      }
+    }
+  });
+
+  const mods = [];
+  if (ilvlSection >= 0) {
+    for (const sec of sections.slice(ilvlSection + 1)) {
+      for (const line of sec) {
+        if (line.startsWith("{") || SKIP_RE.test(line)) continue;
+        const tag = line.match(TAG_RE);
+        const kind = tag ? tag[1].toLowerCase() : "explicit";
+        const clean = line.replace(TAG_RE, "").trim();
+        const nums = numbersIn(clean);
+        mods.push({
+          raw: line,
+          text: clean,
+          kind,
+          key: statKey(clean),
+          value: nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : null,
+          hasNumber: nums.length > 0,
+        });
+      }
+    }
+  }
+
+  return { itemClass, rarity, name, baseType, ilvl, mods };
+}
+
+const KIND_TO_TYPES = {
+  implicit: ["implicit"],
+  rune: ["rune"],
+  enchant: ["enchant"],
+  fractured: ["fractured", "explicit"],
+  desecrated: ["desecrated", "explicit"],
+  crafted: ["explicit"],
+  explicit: ["explicit", "desecrated", "fractured"],
+};
+
+/** Monta um índice tipo -> (texto normalizado -> id) a partir do JSON de /data/stats. */
+export function buildStatIndex(statsJson) {
+  const index = new Map();
+  for (const group of statsJson?.result || []) {
+    for (const e of group.entries || []) {
+      const type = e.type || group.id;
+      if (!index.has(type)) index.set(type, new Map());
+      const key = statKey(e.text || "");
+      const map = index.get(type);
+      if (!map.has(key)) map.set(key, e.id);
+    }
+  }
+  return index;
+}
+
+/** Descobre o id do filtro de cada mod. Devolve só os que a API reconhece (ou têm número). */
+export function matchMods(mods, index) {
+  const out = [];
+  for (const mod of mods) {
+    let statId = null;
+    for (const type of KIND_TO_TYPES[mod.kind] || ["explicit"]) {
+      const id = index.get(type)?.get(mod.key);
+      if (id) {
+        statId = id;
+        break;
+      }
+    }
+    if (!statId && !mod.hasNumber && mod.kind === "explicit") continue; // texto de ambientação
+    out.push({
+      ...mod,
+      statId,
+      min: statId && mod.value !== null ? Math.floor(mod.value) : null,
+      enabled: false,
+    });
+  }
+  return out;
+}
+
+/** Para itens mágicos ("Nome Base of X"), acha o tipo base entre os conhecidos. */
+export function findBaseType(line, baseTypes) {
+  let best = "";
+  for (const b of baseTypes) {
+    if (b.length > best.length && line.includes(b)) best = b;
+  }
+  return best || line;
+}
