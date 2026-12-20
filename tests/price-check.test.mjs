@@ -287,3 +287,19 @@ Item Level: 81
   const [m] = matchProps([sk], buildFilterIndex({ result: [] }));
   assert.deepEqual([m.group, m.filterId], ["equipment_filters", "rune_sockets"]);
 });
+
+import { listingMods } from "../src/lib/format.js";
+test("anúncio: tipo do mod vem de domain/hash mesmo dentro de explicitMods, sem repetir", () => {
+  const item = {
+    explicitMods: [
+      { description: "+5 to Level of all Chaos Spell Skills", domain: "explicit", hash: "stat.explicit.stat_1" },
+      { description: "Gain 50% of Damage as Extra Chaos Damage", domain: "desecrated", hash: "stat.desecrated.stat_2" },
+      { description: "Gain 33 Mana per enemy killed", hash: "stat.fractured.stat_3" },
+    ],
+    craftedMods: ["41% increased Cast Speed"],
+  };
+  const m = listingMods(item);
+  assert.deepEqual(m.map((x) => x.kind), ["crafted", "fractured", "desecrated", "explicit"]);
+  assert.equal(m.length, 4);
+  assert.deepEqual(listingFlags(item).map((f) => f.key), ["fractured", "desecrated", "crafted"]);
+});

@@ -1,7 +1,7 @@
 import { parseItem, buildStatIndex, matchMods, findBaseType, cleanMarkup, buildFilterIndex, matchProps, resolveBase } from "./lib/parser.js";
 import { buildQuery, shouldAutoSearch } from "./lib/query.js";
 import { createTradeClient, baseTypesFrom, defaultLeague } from "./lib/trade.js";
-import { modText, timeAgo, MOD_GROUPS, listingFlags } from "./lib/format.js";
+import { modText, timeAgo, listingMods, listingFlags } from "./lib/format.js";
 import { OPTIONS, getSetting, setSetting, fillSelect, fillLeagueSelect } from "./lib/settings.js";
 
 const tauri = window.__TAURI__;
@@ -279,14 +279,14 @@ function fillValues(name, values, mode) {
 
 function tipHtml(entry) {
   const it = entry.item || {};
-  const block = (cls, arr) => (arr || []).map((m) => `<div class="m mod-${cls}">${KIND_TAG[cls] ? `<span class="kb k-${cls}">${KIND_TAG[cls]}</span> ` : ""}${esc(modText(m))}</div>`).join("");
+  const modsHtml = listingMods(it).map((m) => `<div class="m mod-${m.kind}">${KIND_TAG[m.kind] ? `<span class="kb k-${m.kind}">${KIND_TAG[m.kind]}</span> ` : ""}${esc(m.text)}</div>`).join("");
   const props = (it.properties || []).map((p) => `<div class="prop">${esc(fillValues(cleanMarkup(p.name || ""), p.values, p.displayMode))}</div>`).join("");
   const reqs = (it.requirements || []).map((p) => esc(fillValues(cleanMarkup(p.name || ""), p.values, p.displayMode))).join(", ");
   const parts = [
     props,
     reqs ? `<div class="req">Requer: ${reqs}</div>` : "",
     socks,
-    ...MOD_GROUPS.map(([field, kind]) => block(kind, it[field])),
+    modsHtml,
   ].filter(Boolean);
   const p = entry.listing?.price;
   const seller = entry.listing?.account?.name ? `${esc(entry.listing.account.name)}${p ? ` · ${esc(p.amount)} ${esc(CUR[p.currency] || p.currency)}` : ""}` : "";

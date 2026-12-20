@@ -35,17 +35,53 @@ export const MOD_GROUPS = [
   ["explicitMods", "explicit"],
 ];
 
-/** Marcas de um anúncio: corrompido, espelhado, fractured, desecrated, crafted. */
+const SPECIAL = new Set(["desecrated", "fractured", "crafted"]);
+
+/** Tipo de um mod de anúncio: o trade pode listar tudo em explicitMods e marcar o tipo em domain/hash. */
+export function modKind(m, groupKind) {
+  if (m && typeof m === "object") {
+    const d = String(m.domain || "").toLowerCase();
+    if (SPECIAL.has(d)) return d;
+    const h = String(m.hash || "").match(/^stat\.(\w+?)\./);
+    if (h && SPECIAL.has(h[1])) return h[1];
+  }
+  return groupKind;
+}
+
+/** Mods do anúncio já classificados e sem repetição, na ordem do jogo: [{ kind, text }]. */
+export function listingMods(item) {
+  const it = item || {};
+  const seen = new Map();
+  const out = [];
+  for (const [field, groupKind] of MOD_GROUPS) {
+    for (const m of it[field] || []) {
+      const text = modText(m);
+      const kind = modKind(m, groupKind);
+      const prev = seen.get(text);
+      if (prev) {
+        if (SPECIAL.has(kind) && !SPECIAL.has(prev.kind)) prev.kind = kind;
+        continue;
+      }
+      const row = { kind, text };
+      seen.set(text, row);
+      out.push(row);
+    }
+  }
+  const rank = (k) => MOD_GROUPS.findIndex(([, g]) => g === k);
+  return out.sort((a, b) => rank(a.kind) - rank(b.kind));
+}
+
+/** Marcas de um anúncio: sockets, corrompido, espelhado, fractured, desecrated, crafted. */
 export function listingFlags(item) {
   const it = item || {};
-  const has = (k) => Array.isArray(it[k]) && it[k].length > 0;
+  const kinds = new Set(listingMods(it).map((m) => m.kind));
   const out = [];
   const socks = Array.isArray(it.sockets) ? it.sockets.length : 0;
   if (socks) out.push({ key: "sock", text: `◇${socks}`, title: `${socks} sockets` });
   if (it.corrupted) out.push({ key: "corrupted", text: "C", title: "Corrompido" });
   if (it.duplicated) out.push({ key: "mirrored", text: "E", title: "Espelhado" });
-  if (it.fractured || has("fracturedMods")) out.push({ key: "fractured", text: "F", title: "Tem mod fractured" });
-  if (it.desecrated || has("desecratedMods")) out.push({ key: "desecrated", text: "D", title: "Tem mod desecrated" });
-  if (has("craftedMods")) out.push({ key: "crafted", text: "Cr", title: "Tem mod crafted" });
+  if (it.fractured || kinds.has("fractured")) out.push({ key: "fractured", text: "F", title: "Tem mod fractured" });
+  if (it.desecrated || kinds.has("desecrated")) out.push({ key: "desecrated", text: "D", title: "Tem mod desecrated" });
+  if (kinds.has("crafted")) out.push({ key: "crafted", text: "Cr", title: "Tem mod crafted" });
   return out;
 }
