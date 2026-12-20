@@ -40,6 +40,8 @@ export function listingFlags(item) {
   const it = item || {};
   const has = (k) => Array.isArray(it[k]) && it[k].length > 0;
   const out = [];
+  const socks = Array.isArray(it.sockets) ? it.sockets.length : 0;
+  if (socks) out.push({ key: "sock", text: `◇${socks}`, title: `${socks} sockets` });
   if (it.corrupted) out.push({ key: "corrupted", text: "C", title: "Corrompido" });
   if (it.duplicated) out.push({ key: "mirrored", text: "E", title: "Espelhado" });
   if (it.fractured || has("fracturedMods")) out.push({ key: "fractured", text: "F", title: "Tem mod fractured" });

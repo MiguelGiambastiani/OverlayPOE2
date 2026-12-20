@@ -196,12 +196,12 @@ test("waystone: status de cima viram filtros pesquisáveis", () => {
   assert.equal(it.props[3].text, "Item Rarity: +15%");
   const idx = buildFilterIndex(filtersJson);
   const props = matchProps(it.props, idx);
-  assert.deepEqual(props.map((p) => p.filterId), ["map_tier", "area_level", "map_revives", "map_iir", "map_packsize", null, "map_bonus"]);
+  assert.deepEqual(props.map((p) => p.filterId), ["map_tier", null, "map_revives", "map_iir", "map_packsize", null, "map_bonus"]);
   props[0].enabled = true; props[4].enabled = true; props[4].min = 20;
   const q = buildQuery({ ...it, category: "map", baseType: "" }, [], {}, props).query;
   assert.equal(q.type, undefined);
   assert.deepEqual(q.filters.map_filters.filters, { map_tier: { min: 15, max: 15 }, map_packsize: { min: 20 } });
-  assert.equal(q.filters.type_filters.filters.category.option, "map");
+  assert.equal(q.filters.type_filters.filters.category.option, "map.waystone");
 });
 
 test("tipo desconhecido cai para a categoria da classe do item", () => {
@@ -256,5 +256,34 @@ Item Level: 80
 test("status da waystone sem filtro por nome caem nos ids conhecidos do trade2", () => {
   const idx = buildFilterIndex({ result: [] });
   const r = matchProps([{ label: "Pack Size", value: 30 }, { label: "Item Rarity", value: 14 }, { label: "Revives Available", value: 0 }, { label: "Monster Level", value: 79 }], idx);
-  assert.deepEqual(r.map((x) => [x.group, x.filterId]), [["map_filters", "map_packsize"], ["map_filters", "map_iir"], ["map_filters", "map_revives"], ["misc_filters", "area_level"]]);
+  assert.deepEqual(r.map((x) => [x.group, x.filterId]), [["map_filters", "map_packsize"], ["map_filters", "map_iir"], ["map_filters", "map_revives"], [null, null]]);
+});
+
+test("waystone pesquisa por categoria e tier exato, sem base Tier N", () => {
+  const item = { rarity: "Rare", ilvl: 81, baseType: "Waystone (Tier 15)", baseTypeRaw: "Waystone (Tier 15)" };
+  const props = [{ label: "Waystone Tier", value: 15, exact: true, filterId: "map_tier", group: "map_filters", enabled: true, min: 14 }];
+  const q = buildQuery(item, [], {}, props).query;
+  assert.equal(q.type, undefined);
+  assert.equal(q.filters.type_filters.filters.category.option, "map.waystone");
+  assert.deepEqual(q.filters.map_filters.filters.map_tier, { min: 14, max: 14 });
+  props[0].enabled = false;
+  assert.deepEqual(buildQuery(item, [], {}, props).query.filters.map_filters.filters.map_tier, { min: 15, max: 15 });
+});
+
+test("sockets de runa viram status pesquisável", () => {
+  const it = parseItem(`Item Class: Staves
+Rarity: Rare
+Glyph Gnarl
+Rending Staff
+--------
+Sockets: S S S 
+--------
+Item Level: 81
+--------
++5 to Level of all Chaos Spell Skills
+`);
+  const sk = it.props.find((p) => p.label === "Sockets");
+  assert.equal(sk.value, 3);
+  const [m] = matchProps([sk], buildFilterIndex({ result: [] }));
+  assert.deepEqual([m.group, m.filterId], ["equipment_filters", "rune_sockets"]);
 });

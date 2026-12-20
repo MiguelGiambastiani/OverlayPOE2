@@ -91,6 +91,9 @@ export function parseItem(raw) {
 
   const props = [];
   if (tierMatch) props.push({ label: `${tierMatch[1]} Tier`, value: Number(tierMatch[2]), percent: false, text: `${tierMatch[1]} Tier: ${tierMatch[2]}`, exact: true });
+  const sockLine = raw.split(/\r?\n/).map((l) => l.match(/^Sockets:\s*((?:[A-Z]\s*)+)$/)).find(Boolean);
+  const sockCount = sockLine ? sockLine[1].trim().split(/\s+/).length : 0;
+  if (sockCount > 0) props.push({ label: "Sockets", value: sockCount, percent: false, text: `Sockets: ${sockCount}`, exact: true });
   const propLimit = ilvlSection >= 0 ? ilvlSection : sections.length;
   for (const sec of sections.slice(1, propLimit)) {
     if (/^Requirements:?$/i.test(sec[0])) continue;
@@ -262,7 +265,6 @@ export function buildFilterIndex(filtersJson) {
 const PROP_ALIASES = {
   "item rarity": ["waystone item rarity", "map item rarity", "item rarity"],
   "pack size": ["waystone pack size", "map pack size", "pack size"],
-  "monster level": ["area level", "map level", "waystone level", "monster level"],
   "revives available": ["revives", "waystone revives", "revives available"],
   "monster rarity": ["monster rarity", "rare monsters"],
 };
@@ -291,7 +293,7 @@ const KNOWN_FILTERS = {
   "pack size": { group: "map_filters", id: "map_packsize" },
   "item rarity": { group: "map_filters", id: "map_iir" },
   "revives available": { group: "map_filters", id: "map_revives" },
-  "monster level": { group: "misc_filters", id: "area_level" },
+  sockets: { group: "equipment_filters", id: "rune_sockets" },
   "waystone tier": { group: "map_filters", id: "map_tier" },
   "waystone drop chance": { group: "map_filters", id: "map_bonus" },
 };

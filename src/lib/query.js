@@ -13,10 +13,20 @@ export function buildQuery(item, mods, opts = {}, props = []) {
   }
 
   const f = {};
-  if (EQUIPMENT_RARITIES.has(item.rarity) && item.ilvl !== null) {
-    f.type_filters = { filters: { rarity: { option: "nonunique" } } };
+  // Waystone: "Waystone (Tier 15)" é uma base por tier; pesquisamos pela categoria e deixamos o filtro de tier decidir.
+  const tierProp = props.find((p) => p.filterId === "map_tier" && p.exact);
+  const isWaystone = /^Waystone\b/i.test(item.baseTypeRaw || item.baseType || "");
+  if (isWaystone && tierProp) {
+    delete query.type;
+    f.type_filters = { filters: { category: { option: "map.waystone" } } };
+    if (!tierProp.enabled) {
+      (f.map_filters ||= { filters: {} }).filters.map_tier = { min: Number(tierProp.value), max: Number(tierProp.value) };
+    }
   }
-  if (item.category) {
+  if (EQUIPMENT_RARITIES.has(item.rarity) && item.ilvl !== null) {
+    (f.type_filters ||= { filters: {} }).filters.rarity = { option: "nonunique" };
+  }
+  if (item.category && !isWaystone) {
     f.type_filters ||= { filters: {} };
     f.type_filters.filters.category = { option: item.category };
   }

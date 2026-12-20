@@ -46,6 +46,7 @@
 .kb.k-desecrated { color: #7fd28a; }
 .kb.k-fractured { color: #d9bd7a; }
 .kb.k-crafted { color: #b8e6ff; }
+.tip .kb { margin-right: 3px; }
 .kb.tog { cursor: pointer; }
 .kb.tog:hover { background: rgba(255, 255, 255, 0.14); }
 .kb.off { opacity: 0.45; text-decoration: line-through; }
@@ -77,6 +78,7 @@ table.res { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .mk.mirrored { color: #7fc4e8; }
 .mk.fractured { color: #d9bd7a; }
 .mk.desecrated { color: #7fd28a; }
+.mk.sock { color: #cfc4ab; }
 .mk.crafted { color: #b8e6ff; }
 .res .c-ac { color: var(--text); }
 .res .c-tm { width: 84px; color: var(--muted); text-align: right; }
