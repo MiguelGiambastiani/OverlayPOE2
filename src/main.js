@@ -259,16 +259,34 @@ function renderResults() {
       const price = p ? `${esc(p.amount)} ${esc(CUR[p.currency] || p.currency)}` : "sem preço";
       const acc = e.listing?.account?.name || "";
       const marks = listingFlags(e.item).map((f) => `<span class="mk ${f.key}" title="${f.title}">${f.text}</span>`).join("");
-      return `<tr data-i="${i}"><td class="c-pr ${esc(p?.currency || "")}">${price}</td><td class="c-lv">${e.item?.ilvl ?? ""}</td><td class="c-fl">${marks}</td><td class="c-ac">${esc(acc)}</td><td class="c-tm">${esc(timeAgo(e.listing?.indexed))}</td></tr>`;
+      return `<tr data-i="${i}"><td class="c-pr ${esc(p?.currency || "")}">${price}</td><td class="c-lv">${e.item?.ilvl ?? ""}</td><td class="c-fl">${marks}</td><td class="c-ac">${esc(acc)}</td><td class="c-tm">${esc(timeAgo(e.listing?.indexed))}</td><td class="c-go">${e.listing?.fee != null ? `<button class="go" data-go="${i}" title="Viajar para o hideout do vendedor (compra direta)">⌂</button>` : ""}</td></tr>`;
     })
     .join("");
   const more = state.ids.length > state.listings.length ? `<button class="more" id="more">Carregar mais (${state.listings.length} de ${state.ids.length})</button>` : "";
   el.results.innerHTML =
     `<div class="msg">${esc(state.total)} resultados</div>` +
-    `<table class="res"><thead><tr><th class="c-pr">Preço</th><th class="c-lv">iLvl</th><th class="c-fl"></th><th>Conta</th><th class="c-tm" style="text-align:right">Anunciado</th></tr></thead><tbody>${rows}</tbody></table>` +
+    `<table class="res"><thead><tr><th class="c-pr">Preço</th><th class="c-lv">iLvl</th><th class="c-fl"></th><th>Conta</th><th class="c-tm" style="text-align:right">Anunciado</th><th class="c-go"></th></tr></thead><tbody>${rows}</tbody></table>` +
     more;
 }
-el.results.addEventListener("click", (e) => { if (e.target.id === "more") loadMore(); });
+el.results.addEventListener("click", async (e) => {
+  if (e.target.id === "more") return loadMore();
+  const btn = e.target.closest("button.go");
+  if (!btn) return;
+  const entry = state.listings[Number(btn.dataset.go)];
+  const token = entry?.listing?.hideout_token;
+  if (!trade.hasSession()) return setStatus("Para viajar ao hideout, entre com sua conta em Opções → Conta do Path of Exile.");
+  if (!token) return setStatus("O trade não mandou o token de hideout deste anúncio (a sessão pode ter expirado). Atualize a busca ou entre de novo em Opções.");
+  btn.disabled = true;
+  setStatus(`Pedindo para viajar ao hideout de ${entry.listing.account?.name || "vendedor"}…`);
+  try {
+    await trade.hideout(token);
+    setStatus("Pedido enviado. Confira no jogo.");
+  } catch (err) {
+    setStatus(`Não consegui viajar: ${err.message}`);
+  } finally {
+    btn.disabled = false;
+  }
+});
 
 /* ---------- tooltip com o item completo ---------- */
 function fillValues(name, values, mode) {

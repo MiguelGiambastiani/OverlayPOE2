@@ -170,3 +170,19 @@ $("copy-diag").addEventListener("click", async () => {
     $("diag-msg").textContent = `Não consegui copiar: ${e}`;
   }
 });
+
+/* ---------- conta (cookie de sessão para o hideout) ---------- */
+function renderSession() {
+  const has = /^[A-Za-z0-9]{16,64}$/.test((localStorage.getItem("s:poesessid") || "").trim());
+  $("acct-msg").textContent = has ? "Conta conectada. O botão de hideout aparece nos anúncios de compra direta." : "Necessária só para o botão de viajar ao hideout (compra direta). Fica guardada neste computador.";
+  $("s-sess").value = "";
+  $("sess-clear").hidden = !has;
+}
+$("sess-save").addEventListener("click", () => {
+  const v = $("s-sess").value.trim();
+  if (!/^[A-Za-z0-9]{16,64}$/.test(v)) { $("acct-msg").textContent = "Esse valor não parece um POESESSID (letras e números, sem espaços)."; return; }
+  localStorage.setItem("s:poesessid", v);
+  renderSession();
+});
+$("sess-clear").addEventListener("click", () => { localStorage.removeItem("s:poesessid"); renderSession(); });
+renderSession();

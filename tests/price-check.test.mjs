@@ -303,3 +303,23 @@ test("anúncio: tipo do mod vem de domain/hash mesmo dentro de explicitMods, sem
   assert.equal(m.length, 4);
   assert.deepEqual(listingFlags(item).map((f) => f.key), ["fractured", "desecrated", "crafted"]);
 });
+
+test("cliente do trade manda o cookie só quando há POESESSID válido e chama /whisper com o token", async () => {
+  const calls = [];
+  const fetchFn = async (url, init) => { calls.push({ url, init }); return { ok: true, status: 200, headers: new Map(), json: async () => ({}) }; };
+  const store = new Map();
+  const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+  const { createTradeClient } = await import("../src/lib/trade.js");
+  const t = createTradeClient(fetchFn, storage);
+  assert.equal(t.hasSession(), false);
+  await t.hideout("tok");
+  assert.equal(calls[0].init.headers.Cookie, undefined);
+  store.set("s:poesessid", "abcdef0123456789abcdef0123456789");
+  assert.equal(t.hasSession(), true);
+  await t.hideout("tok");
+  assert.equal(calls[1].init.headers.Cookie, "POESESSID=abcdef0123456789abcdef0123456789");
+  assert.ok(calls[1].url.endsWith("/api/trade2/whisper"));
+  assert.equal(calls[1].init.body, JSON.stringify({ token: "tok" }));
+  store.set("s:poesessid", "inválido; x=y");
+  assert.equal(t.hasSession(), false);
+});

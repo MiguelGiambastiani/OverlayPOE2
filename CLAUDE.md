@@ -9,3 +9,4 @@
 - Novas permissões de frontend vão em `src-tauri/capabilities/default.json`.
 - Atalhos globais são configuráveis no menu (guardados no localStorage, aplicados pelo comando Rust `set_shortcuts` ao abrir o menu). Padrões: price check `Alt+E`, menu `Ctrl+Shift+Espaço`. O price check envia `Ctrl+Alt+C` (cópia avançada, traz tier dos mods) e só mostra a janela se a área de transferência trouxer um item.
 - Testes: `node --test tests/price-check.test.mjs`.
+- Botão de hideout (⌂) só em anúncios de compra direta (`listing.fee != null`): um clique = um pedido `POST /api/trade2/whisper` com `hideout_token`. Exige o cookie POESESSID que o usuário cola em Opções (guardado só no localStorage; nunca logar nem commitar). Header `Cookie` depende da feature `unsafe-headers` do `tauri-plugin-http`.

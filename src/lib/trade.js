@@ -7,8 +7,18 @@ const DAY = 24 * 60 * 60 * 1000;
 export function createTradeClient(fetchFn, storage) {
   const headers = { "User-Agent": UA, Accept: "application/json" };
 
+  // Cookie de sessão do usuário (opcional): com ele o trade devolve o token de "viajar para o hideout".
+  function sessionHeaders() {
+    try {
+      const id = (storage.getItem("s:poesessid") || "").trim();
+      return /^[A-Za-z0-9]{16,64}$/.test(id) ? { Cookie: `POESESSID=${id}` } : {};
+    } catch {
+      return {};
+    }
+  }
+
   async function request(url, init = {}) {
-    const res = await fetchFn(url, { ...init, headers: { ...headers, ...(init.headers || {}) } });
+    const res = await fetchFn(url, { ...init, headers: { ...headers, ...sessionHeaders(), ...(init.headers || {}) } });
     if (res.status === 429) {
       const wait = res.headers.get("retry-after");
       throw new Error(`Muitas consultas ao trade. Espere ${wait || "alguns"} s e tente de novo.`);
@@ -48,6 +58,17 @@ export function createTradeClient(fetchFn, storage) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
+      });
+    },
+
+    hasSession: () => Object.keys(sessionHeaders()).length > 0,
+
+    /** Viajar para o hideout do vendedor (um clique = um pedido, o mesmo botão do site de trade). */
+    async hideout(token) {
+      return request(`${BASE}/whisper`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token }),
       });
     },
 

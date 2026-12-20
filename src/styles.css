@@ -81,6 +81,11 @@ table.res { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .mk.sock { color: #cfc4ab; }
 .mk.crafted { color: #b8e6ff; }
 .res .c-ac { color: var(--text); }
+.res .c-go { width: 36px; text-align: right; }
+.res td.c-go { overflow: visible; text-overflow: clip; padding-right: 4px; }
+.go { background: none; border: 1px solid var(--border); border-radius: 4px; color: var(--gold); cursor: pointer; font-size: 12px; line-height: 14px; padding: 0 5px; }
+.go:hover { background: rgba(217, 167, 74, 0.2); }
+.go:disabled { opacity: 0.5; cursor: default; }
 .res .c-tm { width: 84px; color: var(--muted); text-align: right; }
 .more { display: block; width: 100%; background: none; border: none; border-top: 1px solid var(--border); color: var(--gold); padding: 5px; cursor: pointer; font: inherit; }
 .more:hover { background: rgba(255, 255, 255, 0.06); }
