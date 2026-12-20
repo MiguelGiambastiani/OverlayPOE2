@@ -29,7 +29,9 @@ export function buildQuery(item, mods, opts = {}, props = []) {
     }
   }
   if (EQUIPMENT_RARITIES.has(item.rarity) && item.ilvl !== null) {
-    (f.type_filters ||= { filters: {} }).filters.rarity = { option: "nonunique" };
+    // Raridade marcada: só a raridade do item. Desmarcada (ou sem opção): qualquer não-única.
+    const option = opts.rarityOn ? item.rarity.toLowerCase() : "nonunique";
+    (f.type_filters ||= { filters: {} }).filters.rarity = { option };
   }
   if (item.category && !isWaystone) {
     f.type_filters ||= { filters: {} };
@@ -56,7 +58,9 @@ export function buildQuery(item, mods, opts = {}, props = []) {
     .map((m) => {
       const x = { id: m.asNormal && m.normalId ? m.normalId : m.statId, disabled: false };
       if (m.min !== null && m.min !== "" && !Number.isNaN(Number(m.min))) {
-        x.value = { min: Number(m.min) };
+        // "Busca ampla": aceita até 10% abaixo do valor marcado, para achar itens parecidos
+        const min = opts.broad ? Math.floor(Number(m.min) * 0.9) : Number(m.min);
+        x.value = { min };
       }
       return x;
     });

@@ -298,6 +298,8 @@ const KNOWN_FILTERS = {
   "item rarity": { group: "map_filters", id: "map_iir" },
   "revives available": { group: "map_filters", id: "map_revives" },
   sockets: { group: "equipment_filters", id: "rune_sockets" },
+  "item level": { group: "type_filters", id: "ilvl" },
+  "requires level": { group: "req_filters", id: "lvl" },
   "waystone tier": { group: "map_filters", id: "map_tier" },
   "waystone drop chance": { group: "map_filters", id: "map_bonus" },
 };

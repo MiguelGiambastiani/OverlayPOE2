@@ -396,3 +396,17 @@ Gain 13(11-16)% of Elemental Damage as Extra Cold Damage
   ] });
   assert.equal(modCountText(rows), "2 modificadores · 1 prefixo · 1 sufixo");
 });
+
+test("raridade marcada pesquisa só a raridade do item; busca ampla baixa o mínimo em 10%", () => {
+  const it = { rarity: "Rare", ilvl: 81, baseType: "Rending Staff" };
+  assert.equal(buildQuery(it, [], { rarityOn: true }).query.filters.type_filters.filters.rarity.option, "rare");
+  assert.equal(buildQuery(it, [], { rarityOn: false }).query.filters.type_filters.filters.rarity.option, "nonunique");
+  const mods = [{ enabled: true, statId: "a", min: 50 }, { enabled: true, statId: "b", min: 5 }];
+  assert.deepEqual(buildQuery(it, mods, {}).query.stats[0].filters.map((f) => f.value.min), [50, 5]);
+  assert.deepEqual(buildQuery(it, mods, { broad: true }).query.stats[0].filters.map((f) => f.value.min), [45, 4]);
+});
+
+test("Item Level e Requires Level têm filtro do trade", () => {
+  const r = matchProps([{ label: "Item Level", value: 81 }, { label: "Requires Level", value: 62, exact: true }], buildFilterIndex({ result: [] }));
+  assert.deepEqual(r.map((x) => [x.group, x.filterId]), [["type_filters", "ilvl"], ["req_filters", "lvl"]]);
+});

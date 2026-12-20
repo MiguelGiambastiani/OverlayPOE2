@@ -22,7 +22,7 @@ const W = 440;
 const maxH = Math.floor(window.screen.availHeight * 0.92);
 el.panel.style.maxHeight = `${maxH - 2}px`;
 
-const state = { item: null, mods: [], props: [], searchId: "", ids: [], listings: [], total: 0, token: 0, anyBase: false };
+const state = { item: null, mods: [], props: [], searchId: "", ids: [], listings: [], total: 0, token: 0, anyBase: false, rarityOn: true, broad: false };
 let data = null;
 let positioned = false;
 
@@ -88,6 +88,8 @@ async function runPriceCheck() {
   loadFilters();
   el.tip.hidden = true;
   state.anyBase = false;
+  state.rarityOn = true;
+  state.broad = false;
   state.token++;
   try {
     const { statIndex, baseTypes, knownBases, filterIndex } = await loadData();
@@ -101,6 +103,7 @@ async function runPriceCheck() {
     setStatus(`Não consegui carregar os dados do trade: ${e.message}`);
   }
   state.item = item;
+  addHeadProps(item);
   const quick = !shouldAutoSearch(item);
   if (quick) applyQuickSearch(item, state.mods, state.props); // pesquisa rápida: já marca o que importa
   state.ids = []; state.listings = [];
@@ -139,7 +142,11 @@ function renderCard() {
   const mc = modCountText(state.mods);
   $("modcount").textContent = mc;
   $("modcount").hidden = !mc;
-  $("meta").textContent = [it.ilvl ? `iLvl ${it.ilvl}` : "", it.quality ? `Qualidade +${it.quality}%` : "", it.reqLevel ? `Requer nível ${it.reqLevel}` : ""].filter(Boolean).join(" · ");
+  const br = $("broad");
+  br.hidden = !mc;
+  br.innerHTML = `<span class="bchk">${state.broad ? "✔" : ""}</span>Busca ampla (−10%)`;
+  br.className = `broad tog ${state.broad ? "on" : "off"}`;
+  br.title = "Aceita valores até 10% menores nos modificadores marcados, para achar anúncios parecidos.";
   const flags = [it.corrupted ? `<span class="flag corrupted">Corrompido</span>` : "", it.mirrored ? `<span class="flag mirrored">Espelhado</span>` : ""].join("");
   $("flags").innerHTML = flags;
   $("flags").hidden = !flags;
@@ -149,17 +156,43 @@ function renderCard() {
 const KIND_TAG = { desecrated: "DES", fractured: "FRAC", crafted: "CRAFT" };
 const KIND_NAME = { desecrated: "Desecrated", fractured: "Fractured", crafted: "Crafted" };
 
+const HEAD_LABELS = new Set(["Quality", "Sockets", "Item Level", "Requires Level"]);
+const isWaystoneItem = (it) => /^Waystone\b/i.test(it.baseTypeRaw || it.baseType || "");
+
+/** Item Level e Requires Level viram status pesquisáveis, junto de Quality e Sockets (bloco do topo). */
+function addHeadProps(item) {
+  if (isWaystoneItem(item)) return;
+  const extra = [];
+  if (item.ilvl) extra.push({ label: "Item Level", value: item.ilvl, percent: false, text: `Item Level: ${item.ilvl}`, exact: false });
+  if (item.reqLevel) extra.push({ label: "Requires Level", value: item.reqLevel, percent: false, text: `Requires Level: ${item.reqLevel}`, exact: true });
+  state.props = state.props.concat(matchProps(extra, { byLabel: new Map(), categories: new Map() }));
+}
+
 function renderLines() {
-  let html = "";
-  let prev = null;
-  state.props.forEach((p, i) => {
-    const end = p.enabled && p.min !== null
-      ? `<input class="min" type="number" data-pmin="${i}" value="${p.min}" title="Valor mínimo" />`
-      : "";
+  const it = state.item;
+  const head = {};
+  const rest = [];
+  state.props.forEach((p, i) => (HEAD_LABELS.has(p.label) && !isWaystoneItem(it) ? (head[p.label] = [p, i]) : rest.push([p, i])));
+  const propCell = ([p, i], full) => {
+    const end = p.enabled && p.min !== null ? `<input class="min" type="number" data-pmin="${i}" value="${p.min}" title="Valor mínimo" />` : "";
     const title = p.filterId ? "Clique para pesquisar por este status" : "O trade não tem filtro para este status";
-    html += `<div class="line k-prop${p.filterId ? " can" : ""}${p.enabled ? " on" : ""}" data-p="${i}" title="${title}"><span class="lside"></span><span class="lt">${esc(p.text)}</span><span class="lend">${end}</span></div>`;
+    return `<div class="line k-prop hc${full ? " full" : ""}${p.filterId ? " can" : ""}${p.enabled ? " on" : ""}" data-p="${i}" title="${title}"><span class="lt">${esc(p.text)}</span><span class="lend">${end}</span></div>`;
+  };
+  const rarityOk = ["Rare", "Magic", "Normal"].includes(it.rarity) && it.ilvl !== null;
+  const rarityCell = rarityOk
+    ? `<div class="line k-prop hc can${state.rarityOn ? " on" : ""}" data-rar="1" title="Marcado: só ${esc(it.rarity)}. Desmarcado: qualquer raridade que não seja única."><span class="lt">Rarity: ${esc(it.rarity)}</span><span class="lend"></span></div>`
+    : "";
+  const left = [rarityCell, head.Quality && propCell(head.Quality)].filter(Boolean);
+  const right = [head["Requires Level"] && propCell(head["Requires Level"]), head["Item Level"] && propCell(head["Item Level"])].filter(Boolean);
+  let html = "";
+  for (let r = 0; r < Math.max(left.length, right.length); r++) html += (left[r] || `<div></div>`) + (right[r] || `<div></div>`);
+  if (head.Sockets) html += propCell(head.Sockets, true);
+  html = html ? `<div class="headgrid">${html}</div><div class="sep"></div>` : "";
+  let prev = null;
+  rest.forEach(([p, i]) => {
+    html += propCell([p, i]).replace('class="line k-prop hc', 'class="line k-prop');
   });
-  if (state.props.length && state.mods.length) html += `<div class="sep"></div>`;
+  if (rest.length && state.mods.length) html += `<div class="sep"></div>`;
   state.mods.forEach((m, i) => {
     const g = groupOf(m.kind);
     if (prev !== null && g !== prev) html += `<div class="sep"></div>`;
@@ -184,6 +217,11 @@ function renderLines() {
   el.lines.innerHTML = html;
 }
 
+$("broad").addEventListener("click", () => {
+  state.broad = !state.broad;
+  renderCard();
+});
+
 $("plate-base").addEventListener("click", () => {
   if (!$("plate-base").classList.contains("tog")) return;
   state.anyBase = !state.anyBase;
@@ -196,6 +234,11 @@ el.lines.addEventListener("click", (e) => {
   if (tog) {
     const m = state.mods[Number(tog.dataset.toggle)];
     m.asNormal = !m.asNormal;
+    renderLines();
+    return;
+  }
+  if (e.target.closest("[data-rar]")) {
+    state.rarityOn = !state.rarityOn;
     renderLines();
     return;
   }
@@ -251,7 +294,7 @@ async function runSearch() {
   el.results.innerHTML = `<div class="msg">Pesquisando…</div>`;
   setStatus("Pesquisando no trade…");
   try {
-    const body = buildQuery(state.item, state.mods, { status: getSetting("status"), currency: getSetting("currency"), indexed: getSetting("indexed"), anyBase: state.anyBase }, state.props);
+    const body = buildQuery(state.item, state.mods, { status: getSetting("status"), currency: getSetting("currency"), indexed: getSetting("indexed"), anyBase: state.anyBase, rarityOn: state.rarityOn, broad: state.broad }, state.props);
     const league = el.league.value || "Standard";
     const t0 = performance.now();
     const res = await trade.search(league, body);

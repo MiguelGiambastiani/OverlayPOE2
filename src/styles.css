@@ -116,3 +116,18 @@ table.res { width: 100%; border-collapse: collapse; table-layout: fixed; }
 /* quantidade de modificadores */
 .modcount { text-align: center; color: var(--muted); opacity: 0.7; font-size: 10.5px; padding: 2px 8px 0; }
 .tip .modcount { padding-top: 3px; }
+
+/* bloco do topo: Rarity / Quality | Requires Level / Item Level, Sockets embaixo */
+.headgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 6px; padding: 2px 0; }
+.headgrid .full { grid-column: 1 / -1; }
+.line.hc { grid-template-columns: 1fr auto; }
+.line.hc .lt { color: var(--text); }
+.line.hc:not(.can) .lt { color: var(--muted); }
+.line.hc.on .lt { color: #fff; }
+.line.hc input.min { width: 46px; }
+
+/* busca ampla */
+.broad { display: flex; justify-content: center; align-items: center; gap: 6px; color: var(--muted); font-size: 11px; padding: 3px 8px 0; cursor: pointer; }
+.broad:hover { color: var(--text); }
+.broad .bchk { display: inline-block; width: 13px; height: 13px; line-height: 12px; font-size: 10px; text-align: center; border: 1px solid currentColor; border-radius: 3px; }
+.broad.on { color: var(--gold); }
