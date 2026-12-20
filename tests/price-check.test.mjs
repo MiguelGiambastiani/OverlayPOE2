@@ -196,7 +196,7 @@ test("waystone: status de cima viram filtros pesquisáveis", () => {
   assert.equal(it.props[3].text, "Item Rarity: +15%");
   const idx = buildFilterIndex(filtersJson);
   const props = matchProps(it.props, idx);
-  assert.deepEqual(props.map((p) => p.filterId), ["map_tier", null, null, "map_iir", "map_packsize", null, "map_bonus"]);
+  assert.deepEqual(props.map((p) => p.filterId), ["map_tier", "area_level", "map_revives", "map_iir", "map_packsize", null, "map_bonus"]);
   props[0].enabled = true; props[4].enabled = true; props[4].min = 20;
   const q = buildQuery({ ...it, category: "map", baseType: "" }, [], {}, props).query;
   assert.equal(q.type, undefined);
