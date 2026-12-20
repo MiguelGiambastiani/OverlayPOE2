@@ -8,6 +8,11 @@ const tauri = window.__TAURI__;
 const win = tauri.window.getCurrentWindow();
 const { LogicalSize, LogicalPosition } = tauri.dpi;
 
+// Raros e mágicos só pesquisam no botão (cada clique em mod não gasta consulta do trade).
+let autoSearching = false;
+let timer = null;
+let blockedUntil = 0;
+let lastSearch = 0;
 const trade = createTradeClient((url, init) => tauri.http.fetch(url, init), localStorage);
 
 const $ = (id) => document.getElementById(id);
@@ -52,7 +57,7 @@ function loadFilters() {
 for (const [key, id] of Object.entries(filterIds)) {
   $(id).addEventListener("change", () => {
     setSetting(key, $(id).value);
-    if (state.item) scheduleSearch(150);
+    if (state.item && autoSearching) scheduleSearch(150);
   });
 }
 
@@ -102,8 +107,9 @@ async function runPriceCheck() {
 
   await showOverlay();
 
-  if (shouldAutoSearch(item)) runSearch();
-  else setStatus("Clique nos mods que importam; a pesquisa roda sozinha.");
+  autoSearching = shouldAutoSearch(item);
+  if (autoSearching) runSearch();
+  else setStatus("Marque os mods que importam e clique em Pesquisar.");
 }
 
 /* ---------- cartão do item ---------- */
@@ -169,7 +175,6 @@ el.lines.addEventListener("click", (e) => {
     const m = state.mods[Number(tog.dataset.toggle)];
     m.asNormal = !m.asNormal;
     renderLines();
-    if (m.enabled) scheduleSearch(300);
     return;
   }
   const line = e.target.closest(".line.can");
@@ -177,7 +182,7 @@ el.lines.addEventListener("click", (e) => {
   const m = line.dataset.p !== undefined ? state.props[Number(line.dataset.p)] : state.mods[Number(line.dataset.i)];
   m.enabled = !m.enabled;
   renderLines();
-  scheduleSearch();
+  if (autoSearching) scheduleSearch();
 });
 el.lines.addEventListener("input", (e) => {
   const t = e.target;
@@ -185,7 +190,7 @@ el.lines.addEventListener("input", (e) => {
   if (t.dataset.pmin !== undefined) state.props[Number(t.dataset.pmin)].min = value;
   else if (t.dataset.min !== undefined) state.mods[Number(t.dataset.min)].min = value;
   else return;
-  scheduleSearch(900);
+  if (autoSearching) scheduleSearch(900);
 });
 
 /* ---------- diagnóstico (o menu copia isto para colar no chat) ---------- */
@@ -205,7 +210,7 @@ function saveDiag(body, res) {
 }
 
 /* ---------- pesquisa ---------- */
-let timer = null;
+
 function scheduleSearch(ms = 700) {
   clearTimeout(timer);
   timer = setTimeout(runSearch, ms);
@@ -214,6 +219,10 @@ el.search.addEventListener("click", () => { clearTimeout(timer); runSearch(); })
 
 async function runSearch() {
   if (!state.item) return;
+  const now = Date.now();
+  if (now < blockedUntil) return setStatus(`O trade pediu uma pausa. Espere ${Math.ceil((blockedUntil - now) / 1000)} s.`);
+  if (now - lastSearch < 1500) return; // evita pesquisas coladas (clique duplo)
+  lastSearch = now;
   const my = ++state.token;
   el.results.hidden = false;
   el.results.innerHTML = `<div class="msg">Pesquisando…</div>`;
@@ -231,6 +240,7 @@ async function runSearch() {
   } catch (e) {
     if (my !== state.token) return;
     el.results.innerHTML = `<div class="msg">${esc(e.message)}</div>`;
+    if (e.retryAfter) blockedUntil = Date.now() + e.retryAfter * 1000;
     setStatus("Falha na pesquisa.");
   }
 }

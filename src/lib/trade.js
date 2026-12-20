@@ -21,7 +21,9 @@ export function createTradeClient(fetchFn, storage) {
     const res = await fetchFn(url, { ...init, headers: { ...headers, ...sessionHeaders(), ...(init.headers || {}) } });
     if (res.status === 429) {
       const wait = res.headers.get("retry-after");
-      throw new Error(`Muitas consultas ao trade. Espere ${wait || "alguns"} s e tente de novo.`);
+      const err = new Error(`Muitas consultas ao trade. Espere ${wait || "alguns"} s e tente de novo.`);
+      if (Number(wait) > 0) err.retryAfter = Number(wait);
+      throw err;
     }
     if (!res.ok) {
       let why = "";
