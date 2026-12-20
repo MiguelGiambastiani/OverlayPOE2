@@ -131,3 +131,13 @@ table.res { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .broad:hover { color: var(--text); }
 .broad .bchk { display: inline-block; width: 13px; height: 13px; line-height: 12px; font-size: 10px; text-align: center; border: 1px solid currentColor; border-radius: 3px; }
 .broad.on { color: var(--gold); }
+
+/* status de waystone etc.: duas colunas compactas, texto numa linha só */
+.propgrid .line.hc .lt { text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.propgrid .line.hc { padding: 2px 6px; }
+.propgrid .line.hc .lend { min-width: 0; }
+.propgrid .line.hc input.min { width: 46px; }
+.line.rar-c { max-width: 55%; justify-self: center; width: 100%; }
+.line.rar-c .lt { text-align: center; }
+.propgrid .line.hc { font-size: 11px; gap: 2px; }
+.propgrid .line.hc input.min { width: 42px; }

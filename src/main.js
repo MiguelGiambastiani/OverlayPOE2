@@ -180,7 +180,7 @@ function renderLines() {
   };
   const rarityOk = ["Rare", "Magic", "Normal"].includes(it.rarity) && it.ilvl !== null;
   const rarityCell = rarityOk
-    ? `<div class="line k-prop hc can${state.rarityOn ? " on" : ""}" data-rar="1" title="Marcado: só ${esc(it.rarity)}. Desmarcado: qualquer raridade que não seja única."><span class="lt">Rarity: ${esc(it.rarity)}</span><span class="lend"></span></div>`
+    ? `<div class="line k-prop hc can${isWaystoneItem(it) ? " full rar-c" : ""}${state.rarityOn ? " on" : ""}" data-rar="1" title="Marcado: só ${esc(it.rarity)}. Desmarcado: qualquer raridade que não seja única."><span class="lt">Rarity: ${esc(it.rarity)}</span><span class="lend"></span></div>`
     : "";
   const left = [rarityCell, head.Quality && propCell(head.Quality)].filter(Boolean);
   const right = [head["Requires Level"] && propCell(head["Requires Level"]), head["Item Level"] && propCell(head["Item Level"])].filter(Boolean);
@@ -189,9 +189,7 @@ function renderLines() {
   if (head.Sockets) html += propCell(head.Sockets, true);
   html = html ? `<div class="headgrid">${html}</div><div class="sep"></div>` : "";
   let prev = null;
-  rest.forEach(([p, i]) => {
-    html += propCell([p, i]).replace('class="line k-prop hc', 'class="line k-prop');
-  });
+  if (rest.length) html += `<div class="headgrid propgrid">${rest.map((r) => propCell(r)).join("")}</div>`;
   if (rest.length && state.mods.length) html += `<div class="sep"></div>`;
   state.mods.forEach((m, i) => {
     const g = groupOf(m.kind);
