@@ -251,3 +251,10 @@ Item Level: 80
   assert.deepEqual(idsOf(m), ["desecrated.stat_life"]);
   assert.deepEqual(idsOf({ ...m, asNormal: true }), ["explicit.stat_life"]);
 });
+
+
+test("status da waystone sem filtro por nome caem nos ids conhecidos do trade2", () => {
+  const idx = buildFilterIndex({ result: [] });
+  const r = matchProps([{ label: "Pack Size", value: 30 }, { label: "Item Rarity", value: 14 }, { label: "Revives Available", value: 0 }, { label: "Monster Level", value: 79 }], idx);
+  assert.deepEqual(r.map((x) => [x.group, x.filterId]), [["map_filters", "map_packsize"], ["map_filters", "map_iir"], ["map_filters", "map_revives"], ["misc_filters", "area_level"]]);
+});

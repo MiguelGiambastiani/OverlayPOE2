@@ -282,8 +282,19 @@ function findFilter(label, index) {
       best = { text, hit };
     }
   }
-  return best ? best.hit : null;
+  if (best) return best.hit;
+  // ids reais do trade2 (confirmados no código do Exiled Exchange 2), usados quando o nome não bate
+  return KNOWN_FILTERS[key] || null;
 }
+
+const KNOWN_FILTERS = {
+  "pack size": { group: "map_filters", id: "map_packsize" },
+  "item rarity": { group: "map_filters", id: "map_iir" },
+  "revives available": { group: "map_filters", id: "map_revives" },
+  "monster level": { group: "misc_filters", id: "area_level" },
+  "waystone tier": { group: "map_filters", id: "map_tier" },
+  "waystone drop chance": { group: "map_filters", id: "map_bonus" },
+};
 
 /** Liga cada status do item ao filtro do trade (quando existe) e prepara o valor mínimo. */
 export function matchProps(props, index) {
