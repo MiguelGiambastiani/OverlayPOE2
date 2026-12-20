@@ -90,16 +90,16 @@ export function parseItem(raw) {
   });
 
   const props = [];
-  if (tierMatch) props.push({ label: `${tierMatch[1]} Tier`, value: Number(tierMatch[2]), percent: false, text: `${tierMatch[1]} Tier: ${tierMatch[2]}`, exact: true });
+  if (tierMatch) props.push({ label: `${tierMatch[1]} Tier`, value: Number(tierMatch[2]), percent: false, text: `${tierMatch[1]} Tier`, exact: true });
   const sockLine = raw.split(/\r?\n/).map((l) => l.match(/^Sockets:\s*((?:[A-Z]\s*)+)$/)).find(Boolean);
   const sockCount = sockLine ? sockLine[1].trim().split(/\s+/).length : 0;
-  if (sockCount > 0) props.push({ label: "Sockets", value: sockCount, percent: false, text: `Sockets: ${sockCount}`, exact: true });
+  if (sockCount > 0) props.push({ label: "Sockets", value: sockCount, percent: false, text: "Sockets", exact: true });
   const propLimit = ilvlSection >= 0 ? ilvlSection : sections.length;
   for (const sec of sections.slice(1, propLimit)) {
     if (/^Requirements:?$/i.test(sec[0])) continue;
     for (const l of sec) {
       const m = l.match(PROP_RE);
-      if (!m || PROP_SKIP.test(m[1].trim())) continue;
+      if (!m || PROP_SKIP.test(m[1].trim()) || /^monster level$/i.test(m[1].trim())) continue;
       props.push({
         label: m[1].trim(),
         value: Number(m[2].replace(",", ".")),
@@ -277,6 +277,7 @@ function findFilter(label, index) {
     const hit = index.byLabel.get(alias);
     if (hit) return hit;
   }
+  if (KNOWN_FILTERS[key]) return KNOWN_FILTERS[key];
   // aproximado: o nome do filtro termina com o nome do status ("Waystone Pack Size" ~ "Pack Size")
   let best = null;
   for (const [text, hit] of index.byLabel) {

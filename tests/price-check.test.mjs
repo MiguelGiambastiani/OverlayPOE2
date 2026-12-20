@@ -192,12 +192,12 @@ test("waystone: status de cima viram filtros pesquisáveis", () => {
   const it = parseItem(WAYSTONE);
   assert.equal(it.baseType, "Waystone");
   assert.equal(it.baseTypeRaw, "Waystone (Tier 15)");
-  assert.deepEqual(it.props.map((p) => [p.label, p.value]), [["Waystone Tier", 15], ["Monster Level", 79], ["Revives Available", 0], ["Item Rarity", 15], ["Pack Size", 24], ["Monster Rarity", 23], ["Waystone Drop Chance", 95]]);
-  assert.equal(it.props[3].text, "Item Rarity: +15%");
+  assert.deepEqual(it.props.map((p) => [p.label, p.value]), [["Waystone Tier", 15], ["Revives Available", 0], ["Item Rarity", 15], ["Pack Size", 24], ["Monster Rarity", 23], ["Waystone Drop Chance", 95]]);
+  assert.equal(it.props[2].text, "Item Rarity: +15%");
   const idx = buildFilterIndex(filtersJson);
   const props = matchProps(it.props, idx);
-  assert.deepEqual(props.map((p) => p.filterId), ["map_tier", null, "map_revives", "map_iir", "map_packsize", null, "map_bonus"]);
-  props[0].enabled = true; props[4].enabled = true; props[4].min = 20;
+  assert.deepEqual(props.map((p) => p.filterId), ["map_tier", "map_revives", "map_iir", "map_packsize", null, "map_bonus"]);
+  props[0].enabled = true; props[3].enabled = true; props[3].min = 20;
   const q = buildQuery({ ...it, category: "map", baseType: "" }, [], {}, props).query;
   assert.equal(q.type, undefined);
   assert.deepEqual(q.filters.map_filters.filters, { map_tier: { min: 15, max: 15 }, map_packsize: { min: 20 } });

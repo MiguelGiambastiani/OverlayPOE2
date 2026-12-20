@@ -282,6 +282,7 @@ function tipHtml(entry) {
   const modsHtml = listingMods(it).map((m) => `<div class="m mod-${m.kind}">${KIND_TAG[m.kind] ? `<span class="kb k-${m.kind}">${KIND_TAG[m.kind]}</span> ` : ""}${esc(m.text)}</div>`).join("");
   const props = (it.properties || []).map((p) => `<div class="prop">${esc(fillValues(cleanMarkup(p.name || ""), p.values, p.displayMode))}</div>`).join("");
   const reqs = (it.requirements || []).map((p) => esc(fillValues(cleanMarkup(p.name || ""), p.values, p.displayMode))).join(", ");
+  const socks = Array.isArray(it.sockets) && it.sockets.length ? `<div class="req">Sockets de runa: ${it.sockets.length}</div>` : "";
   const parts = [
     props,
     reqs ? `<div class="req">Requer: ${reqs}</div>` : "",
@@ -290,7 +291,6 @@ function tipHtml(entry) {
   ].filter(Boolean);
   const p = entry.listing?.price;
   const seller = entry.listing?.account?.name ? `${esc(entry.listing.account.name)}${p ? ` · ${esc(p.amount)} ${esc(CUR[p.currency] || p.currency)}` : ""}` : "";
-  const socks = Array.isArray(it.sockets) && it.sockets.length ? `<div class="req">Sockets de runa: ${it.sockets.length}</div>` : "";
   const states = [it.corrupted ? `<div class="corrupt">Corrompido</div>` : "", it.duplicated ? `<div class="mirror">Espelhado</div>` : ""].join("");
   return `<div class="tn rarity-${esc(it.rarity || "Normal")}">${esc(cleanMarkup(it.name || it.typeLine || ""))}</div>` +
     (it.name ? `<div class="tb">${esc(cleanMarkup(it.typeLine || ""))}</div>` : "") +
