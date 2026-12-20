@@ -289,7 +289,7 @@ el.results.addEventListener("click", async (e) => {
   btn.disabled = true;
   setStatus(`Pedindo para viajar ao hideout de ${entry.listing.account?.name || "vendedor"}…`);
   try {
-    await trade.hideout(token);
+    await trade.hideout(token, el.league.value || "Standard", state.searchId);
     setStatus("Pedido enviado. Confira no jogo.");
   } catch (err) {
     setStatus(`Não consegui viajar: ${err.message}`);

@@ -28,8 +28,13 @@ export function createTradeClient(fetchFn, storage) {
     if (!res.ok) {
       let why = "";
       try {
-        const body = await res.json();
-        why = body?.error?.message ? ` ${body.error.message}` : "";
+        const raw = await res.text();
+        try {
+          const body = JSON.parse(raw);
+          why = body?.error?.message ? ` ${body.error.message}` : "";
+        } catch {
+          why = raw ? ` ${raw.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 120)}` : "";
+        }
       } catch {}
       throw new Error(`O trade respondeu HTTP ${res.status}.${why}`);
     }
@@ -87,10 +92,18 @@ export function createTradeClient(fetchFn, storage) {
     hasSession: () => Object.keys(sessionHeaders()).length > 0,
 
     /** Viajar para o hideout do vendedor (um clique = um pedido, o mesmo botão do site de trade). */
-    async hideout(token) {
+    async hideout(token, league = "", searchId = "") {
+      const referer = league && searchId
+        ? `https://www.pathofexile.com/trade2/search/poe2/${encodeURIComponent(league)}/${searchId}`
+        : "https://www.pathofexile.com/trade2";
       return request(`${BASE}/whisper`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Origin: "https://www.pathofexile.com",
+          Referer: referer,
+          "X-Requested-With": "XMLHttpRequest",
+        },
         body: JSON.stringify({ token }),
       });
     },
