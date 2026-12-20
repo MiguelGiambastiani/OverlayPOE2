@@ -186,3 +186,18 @@ $("sess-save").addEventListener("click", () => {
 });
 $("sess-clear").addEventListener("click", () => { localStorage.removeItem("s:poesessid"); renderSession(); });
 renderSession();
+
+$("sess-login").addEventListener("click", async () => {
+  const btn = $("sess-login");
+  btn.disabled = true;
+  $("acct-msg").textContent = "Faça login na janela que abriu…";
+  try {
+    const v = await tauri.core.invoke("poe_login");
+    localStorage.setItem("s:poesessid", v);
+    renderSession();
+  } catch (e) {
+    $("acct-msg").textContent = String(e);
+  } finally {
+    btn.disabled = false;
+  }
+});

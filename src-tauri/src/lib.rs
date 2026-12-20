@@ -122,6 +122,51 @@ fn price_check(app: AppHandle) {
 }
 
 /// Depois de mostrar o overlay, devolve o teclado ao jogo (o overlay só pega o foco se você clicar nele).
+/// Abre a página de login do pathofexile.com numa janela própria e devolve o cookie POESESSID
+/// assim que o usuário terminar de entrar (a senha nunca passa pelo overlay).
+#[tauri::command]
+async fn poe_login(app: AppHandle) -> Result<String, String> {
+    use tauri::{Url, WebviewUrl, WebviewWindowBuilder};
+
+    let login: Url = "https://www.pathofexile.com/login".parse().map_err(|e| format!("{e}"))?;
+    let site: Url = "https://www.pathofexile.com/".parse().map_err(|e| format!("{e}"))?;
+    if let Some(old) = app.get_webview_window("poelogin") {
+        let _ = old.close();
+    }
+    let win = WebviewWindowBuilder::new(&app, "poelogin", WebviewUrl::External(login))
+        .title("Entrar no Path of Exile")
+        .inner_size(520.0, 760.0)
+        .build()
+        .map_err(|e| e.to_string())?;
+
+    tauri::async_runtime::spawn_blocking(move || {
+        for _ in 0..300 {
+            std::thread::sleep(std::time::Duration::from_secs(1));
+            let Some(w) = win.app_handle().get_webview_window("poelogin") else {
+                return Err("A janela de login foi fechada.".to_string());
+            };
+            let Ok(url) = w.url() else { continue };
+            let on_site = url.host_str() == Some("www.pathofexile.com");
+            let path = url.path();
+            // ainda na tela de login (ou no meio de um login externo): espera
+            if !on_site || path.starts_with("/login") || path.starts_with("/oauth") {
+                continue;
+            }
+            if let Ok(cookies) = w.cookies_for_url(site.clone()) {
+                if let Some(c) = cookies.iter().find(|c| c.name() == "POESESSID" && !c.value().is_empty()) {
+                    let value = c.value().to_string();
+                    let _ = w.close();
+                    return Ok(value);
+                }
+            }
+        }
+        let _ = win.close();
+        Err("Tempo esgotado esperando o login.".to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 fn restore_game_focus(app: AppHandle) {
     let g = *app.state::<GameWindow>().0.lock().unwrap();
@@ -282,6 +327,7 @@ pub fn run() {
             check_updates,
             pending_update,
             restore_game_focus,
+            poe_login,
             install_update,
             set_shortcuts,
             pause_shortcuts
