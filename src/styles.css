@@ -18,13 +18,18 @@
 .lines { padding: 4px 6px 6px; }
 .sep { border-top: 1px solid #3d2f17; margin: 4px 6px; }
 
-.line { display: flex; align-items: center; gap: 6px; padding: 2px 6px; border-radius: 3px; line-height: 1.35; color: var(--muted); }
-.line .lt { flex: 1; min-width: 0; text-align: center; }
-.line .rng { color: #6f6551; font-size: 10.5px; flex: none; }
-.line.k-explicit .lt, .line.k-fractured .lt, .line.k-desecrated .lt, .line.k-crafted .lt { color: var(--magic); }
+.line { display: grid; grid-template-columns: 66px 1fr 66px; align-items: center; gap: 4px; padding: 2px 4px; border-radius: 3px; line-height: 1.35; color: var(--muted); }
+.line .lside { display: flex; align-items: center; gap: 3px; min-width: 0; }
+.line .lt { text-align: center; min-width: 0; }
+.line .lend { display: flex; justify-content: flex-end; align-items: center; }
+.line .rng { color: #6f6551; font-size: 10.5px; }
+.line.k-explicit .lt { color: var(--magic); }
 .line.k-implicit .lt, .line.k-enchant .lt, .line.k-skill .lt { color: #aab4ff; }
 .line.k-rune .lt { color: #e0a45a; }
-.line .tier { width: 26px; flex: none; font-weight: 700; font-size: 11px; text-align: left; color: var(--muted); }
+.line.k-crafted .lt { color: #b8e6ff; }
+.line.k-fractured .lt { color: #d9bd7a; }
+.line.k-desecrated .lt { color: #7fd28a; }
+.line .tier { font-weight: 700; font-size: 11px; color: var(--muted); }
 .line .tier.P { color: #e58a7a; }
 .line .tier.S { color: #6fa8e8; }
 .line .tier.t1 { filter: brightness(1.35); text-shadow: 0 0 6px currentColor; }
@@ -34,7 +39,21 @@
 .line.can:hover { background: rgba(143, 143, 255, 0.12); }
 .line.on { background: rgba(120, 120, 200, 0.32); outline: 1px solid rgba(160, 160, 255, 0.55); }
 .line.on .lt { color: #fff; }
-.line input.min { width: 54px; flex: none; }
+.line input.min { width: 54px; }
+
+/* selos de tipo de mod */
+.kb { font-size: 9px; font-weight: 700; padding: 0 4px; border-radius: 3px; border: 1px solid currentColor; line-height: 14px; }
+.kb.k-desecrated { color: #7fd28a; }
+.kb.k-fractured { color: #d9bd7a; }
+.kb.k-crafted { color: #b8e6ff; }
+.kb.tog { cursor: pointer; }
+.kb.tog:hover { background: rgba(255, 255, 255, 0.14); }
+.kb.off { opacity: 0.45; text-decoration: line-through; }
+
+/* corrompido / espelhado */
+.flags { display: flex; justify-content: center; gap: 8px; padding: 2px 8px 4px; font-weight: 700; }
+.flag.corrupted { color: #e5604f; }
+.flag.mirrored { color: #7fc4e8; }
 
 /* controles */
 .controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 2px 8px 6px; }
@@ -52,6 +71,13 @@ table.res { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .res .c-pr.divine { color: #f2c96a; }
 .res .c-pr.chaos { color: #e98d5c; }
 .res .c-lv { width: 38px; color: var(--muted); }
+.res .c-fl { width: 96px; overflow: visible; text-overflow: clip; }
+.mk { font-size: 9.5px; font-weight: 700; padding: 0 3px; margin-right: 2px; border-radius: 3px; border: 1px solid currentColor; }
+.mk.corrupted { color: #e5604f; }
+.mk.mirrored { color: #7fc4e8; }
+.mk.fractured { color: #d9bd7a; }
+.mk.desecrated { color: #7fd28a; }
+.mk.crafted { color: #b8e6ff; }
 .res .c-ac { color: var(--text); }
 .res .c-tm { width: 84px; color: var(--muted); text-align: right; }
 .more { display: block; width: 100%; background: none; border: none; border-top: 1px solid var(--border); color: var(--gold); padding: 5px; cursor: pointer; font: inherit; }
@@ -64,8 +90,12 @@ table.res { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .tip .tsep { border-top: 1px solid #4a3a1c; margin: 4px 0; }
 .tip .prop, .tip .req { color: var(--muted); text-align: center; }
 .tip .m { text-align: center; }
-.tip .mod-i { color: #aab4ff; }
-.tip .mod-r { color: #e0a45a; }
-.tip .mod-e { color: var(--magic); }
-.tip .mod-f { color: #d9a74a; }
+.tip .mod-enchant, .tip .mod-implicit { color: #aab4ff; }
+.tip .mod-rune { color: #e0a45a; }
+.tip .mod-explicit { color: var(--magic); }
+.tip .mod-crafted { color: #b8e6ff; }
+.tip .mod-fractured { color: #d9bd7a; }
+.tip .mod-desecrated { color: #7fd28a; }
+.tip .corrupt { color: #e5604f; text-align: center; font-weight: 700; }
+.tip .mirror { color: #7fc4e8; text-align: center; font-weight: 700; }
 .tip .seller { color: var(--muted); font-size: 11px; margin-top: 4px; text-align: center; }

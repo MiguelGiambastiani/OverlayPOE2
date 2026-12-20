@@ -10,6 +10,7 @@ use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut,
 use tauri_plugin_updater::UpdaterExt;
 
 const MENU: &str = "menu";
+const OVERLAY: &str = "overlay";
 
 /// Atalhos atuais (o menu pode trocá-los em tempo de execução).
 struct Shortcuts {
@@ -25,6 +26,47 @@ fn default_price() -> Shortcut {
 /// Padrão do menu: Ctrl+Shift+Espaço.
 fn default_menu() -> Shortcut {
     Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::Space)
+}
+
+/// Janela do jogo (a que tinha o foco quando o atalho foi apertado), para devolver o foco a ela.
+struct GameWindow(Mutex<isize>);
+
+/// Controle de foco entre as janelas (só no Windows).
+#[cfg(windows)]
+mod fg {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetForegroundWindow, GetWindowThreadProcessId, SetForegroundWindow,
+    };
+
+    pub fn current() -> isize {
+        unsafe { GetForegroundWindow() as isize }
+    }
+
+    /// A janela é do próprio overlay (mesmo processo)?
+    pub fn is_own(h: isize) -> bool {
+        let mut pid: u32 = 0;
+        unsafe {
+            GetWindowThreadProcessId(h as _, &mut pid);
+        }
+        pid == std::process::id()
+    }
+
+    pub fn focus(h: isize) {
+        unsafe {
+            SetForegroundWindow(h as _);
+        }
+    }
+}
+
+#[cfg(not(windows))]
+mod fg {
+    pub fn current() -> isize {
+        0
+    }
+    pub fn is_own(_h: isize) -> bool {
+        false
+    }
+    pub fn focus(_h: isize) {}
 }
 
 /// Envia um único Ctrl+Alt+C ao jogo: a cópia "avançada", que traz tier e tipo de cada mod.
@@ -52,12 +94,40 @@ fn send_copy() {}
 /// Quem decide mostrar a janela é a interface: só aparece se de fato veio um item.
 fn price_check(app: AppHandle) {
     std::thread::spawn(move || {
+        let game = app.state::<GameWindow>();
+        let now = fg::current();
+        if now != 0 && !fg::is_own(now) {
+            *game.0.lock().unwrap() = now;
+        } else {
+            // O overlay está com o foco: o Ctrl+Alt+C iria para ele e não para o jogo.
+            // Devolve o foco ao jogo; se não der, esconde o overlay um instante.
+            let g = *game.0.lock().unwrap();
+            if g != 0 {
+                fg::focus(g);
+                std::thread::sleep(std::time::Duration::from_millis(120));
+            }
+            if fg::is_own(fg::current()) {
+                if let Some(win) = app.get_webview_window(OVERLAY) {
+                    let _ = win.hide();
+                }
+                std::thread::sleep(std::time::Duration::from_millis(150));
+            }
+        }
         let _ = app.clipboard().write_text("");
         std::thread::sleep(std::time::Duration::from_millis(40));
         send_copy();
         std::thread::sleep(std::time::Duration::from_millis(150));
         let _ = app.emit("price-check", ());
     });
+}
+
+/// Depois de mostrar o overlay, devolve o teclado ao jogo (o overlay só pega o foco se você clicar nele).
+#[tauri::command]
+fn restore_game_focus(app: AppHandle) {
+    let g = *app.state::<GameWindow>().0.lock().unwrap();
+    if g != 0 {
+        fg::focus(g);
+    }
 }
 
 fn toggle_window(app: &AppHandle, label: &str) {
@@ -183,6 +253,7 @@ pub fn run() {
             menu: Mutex::new(default_menu()),
         })
         .manage(PendingUpdate(Mutex::new(None)))
+        .manage(GameWindow(Mutex::new(0)))
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_clipboard_manager::init())
@@ -210,6 +281,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             check_updates,
             pending_update,
+            restore_game_focus,
             install_update,
             set_shortcuts,
             pause_shortcuts

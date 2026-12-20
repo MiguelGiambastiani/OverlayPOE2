@@ -25,6 +25,7 @@
           "url": "https://web.poecdn.com/*"
         }
       ]
-    }
+    },
+    "clipboard-manager:allow-write-text"
   ]
 }

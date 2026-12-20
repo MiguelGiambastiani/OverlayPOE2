@@ -39,7 +39,7 @@ export function buildQuery(item, mods, opts = {}, props = []) {
   const filters = mods
     .filter((m) => m.enabled && m.statId)
     .map((m) => {
-      const x = { id: m.statId, disabled: false };
+      const x = { id: m.asNormal && m.normalId ? m.normalId : m.statId, disabled: false };
       if (m.min !== null && m.min !== "" && !Number.isNaN(Number(m.min))) {
         x.value = { min: Number(m.min) };
       }

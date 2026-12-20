@@ -31,6 +31,7 @@ export function parseModHeader(line) {
   let kind = null;
   if (/desecrated/i.test(inner)) kind = "desecrated";
   else if (/fractured/i.test(inner)) kind = "fractured";
+  else if (/crafted/i.test(inner)) kind = "crafted";
   else if (/enchant/i.test(inner)) kind = "enchant";
   else if (/rune|augment/i.test(inner)) kind = "rune";
   else if (/implicit/i.test(inner)) kind = "implicit";
@@ -156,8 +157,10 @@ export function parseItem(raw) {
     }
   }
 
+  const corrupted = /^Corrupted$/m.test(text);
+  const mirrored = /^Mirrored$/m.test(text);
   const advanced = /^\{.*\}$/m.test(text); // cópia avançada traz tier de cada mod
-  return { itemClass, rarity, name, baseType, baseTypeRaw, ilvl, quality, reqLevel, advanced, props, mods };
+  return { itemClass, rarity, name, baseType, baseTypeRaw, ilvl, quality, reqLevel, advanced, corrupted, mirrored, props, mods };
 }
 
 const KIND_TO_TYPES = {
@@ -186,22 +189,42 @@ export function buildStatIndex(statsJson) {
   return index;
 }
 
-/** Descobre o id do filtro de cada mod. Devolve só os que a API reconhece (ou têm número). */
+const SPECIAL_TYPES = { desecrated: "desecrated", fractured: "fractured", crafted: "crafted" };
+
+/**
+ * Descobre o id do filtro de cada mod. Mods especiais (desecrated, fractured, crafted) têm um id
+ * próprio e também o id do mod comum (normalId), para poder pesquisar "como se fosse explicit".
+ */
 export function matchMods(mods, index) {
   const out = [];
   for (const mod of mods) {
     let statId = null;
-    for (const type of KIND_TO_TYPES[mod.kind] || ["explicit"]) {
-      const id = index.get(type)?.get(mod.key);
-      if (id) {
-        statId = id;
-        break;
+    let normalId = null;
+    const special = SPECIAL_TYPES[mod.kind];
+    if (special) {
+      statId = index.get(special)?.get(mod.key) ?? null;
+      normalId = index.get("explicit")?.get(mod.key) ?? null;
+      if (!statId) {
+        statId = normalId;
+        normalId = null;
+      } else if (normalId === statId) {
+        normalId = null;
+      }
+    } else {
+      for (const type of KIND_TO_TYPES[mod.kind] || ["explicit"]) {
+        const id = index.get(type)?.get(mod.key);
+        if (id) {
+          statId = id;
+          break;
+        }
       }
     }
     if (!statId && !mod.hasNumber && mod.kind === "explicit") continue; // texto de ambientação
     out.push({
       ...mod,
       statId,
+      normalId,
+      asNormal: false,
       min: statId && mod.value !== null ? Math.floor(mod.value) : null,
       enabled: false,
     });
@@ -235,10 +258,37 @@ export function buildFilterIndex(filtersJson) {
   return { byLabel, categories };
 }
 
+// Nomes que o jogo mostra no item e que o trade pode chamar de outro jeito.
+const PROP_ALIASES = {
+  "item rarity": ["waystone item rarity", "map item rarity", "item rarity"],
+  "pack size": ["waystone pack size", "map pack size", "pack size"],
+  "monster level": ["area level", "map level", "waystone level", "monster level"],
+  "revives available": ["revives", "waystone revives", "revives available"],
+  "monster rarity": ["monster rarity", "rare monsters"],
+};
+
+function findFilter(label, index) {
+  const key = norm(label);
+  const exact = index.byLabel.get(key);
+  if (exact) return exact;
+  for (const alias of PROP_ALIASES[key] || []) {
+    const hit = index.byLabel.get(alias);
+    if (hit) return hit;
+  }
+  // aproximado: o nome do filtro termina com o nome do status ("Waystone Pack Size" ~ "Pack Size")
+  let best = null;
+  for (const [text, hit] of index.byLabel) {
+    if ((text.endsWith(` ${key}`) || key.endsWith(` ${text}`)) && (!best || text.length < best.text.length)) {
+      best = { text, hit };
+    }
+  }
+  return best ? best.hit : null;
+}
+
 /** Liga cada status do item ao filtro do trade (quando existe) e prepara o valor mínimo. */
 export function matchProps(props, index) {
   return (props || []).map((p) => {
-    const hit = index.byLabel.get(norm(p.label));
+    const hit = findFilter(p.label, index);
     return {
       ...p,
       group: hit?.group ?? null,

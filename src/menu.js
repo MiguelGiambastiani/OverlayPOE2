@@ -143,3 +143,30 @@ for (const key of ["currency", "status", "indexed"]) {
   fillSelect(sel, OPTIONS[key], getSetting(key));
   sel.addEventListener("change", () => setSetting(key, sel.value));
 }
+
+/* ---------- diagnóstico ---------- */
+function readCache(key) {
+  try {
+    const raw = JSON.parse(localStorage.getItem(`cache:${key}`) || "null");
+    return raw?.data ?? raw;
+  } catch { return null; }
+}
+$("copy-diag").addEventListener("click", async () => {
+  const out = [];
+  out.push(`Versão: ${$("version").textContent}`);
+  out.push(`Último price check:\n${localStorage.getItem("diag") || "(nenhum ainda)"}`);
+  const filters = readCache("filters");
+  const groups = filters?.result || filters;
+  if (Array.isArray(groups)) {
+    out.push("Filtros do trade:");
+    for (const g of groups) {
+      for (const f of g.filters || []) out.push(`${g.id}: ${f.id} = ${f.text}${f.minMax ? " [minMax]" : ""}`);
+    }
+  }
+  try {
+    await tauri.clipboardManager.writeText(out.join("\n"));
+    $("diag-msg").textContent = "Copiado. Cole no chat.";
+  } catch (e) {
+    $("diag-msg").textContent = `Não consegui copiar: ${e}`;
+  }
+});

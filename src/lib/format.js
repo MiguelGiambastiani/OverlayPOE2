@@ -23,3 +23,27 @@ export function timeAgo(iso, now = Date.now()) {
   if (h < 24) return `${h}h atrás`;
   return `${Math.round(h / 24)}d atrás`;
 }
+
+/** Grupos de mods de um anúncio, na ordem em que o jogo mostra. */
+export const MOD_GROUPS = [
+  ["enchantMods", "enchant"],
+  ["implicitMods", "implicit"],
+  ["runeMods", "rune"],
+  ["craftedMods", "crafted"],
+  ["fracturedMods", "fractured"],
+  ["desecratedMods", "desecrated"],
+  ["explicitMods", "explicit"],
+];
+
+/** Marcas de um anúncio: corrompido, espelhado, fractured, desecrated, crafted. */
+export function listingFlags(item) {
+  const it = item || {};
+  const has = (k) => Array.isArray(it[k]) && it[k].length > 0;
+  const out = [];
+  if (it.corrupted) out.push({ key: "corrupted", text: "C", title: "Corrompido" });
+  if (it.duplicated) out.push({ key: "mirrored", text: "E", title: "Espelhado" });
+  if (it.fractured || has("fracturedMods")) out.push({ key: "fractured", text: "F", title: "Tem mod fractured" });
+  if (it.desecrated || has("desecratedMods")) out.push({ key: "desecrated", text: "D", title: "Tem mod desecrated" });
+  if (has("craftedMods")) out.push({ key: "crafted", text: "Cr", title: "Tem mod crafted" });
+  return out;
+}

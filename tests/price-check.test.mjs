@@ -213,3 +213,41 @@ test("tipo desconhecido cai para a categoria da classe do item", () => {
   assert.equal(r.category, "map");
   assert.equal(r.baseType, "");
 });
+
+import { listingFlags } from "../src/lib/format.js";
+
+test("listingFlags marca corrompido, espelhado e tipos de mod", () => {
+  const f = listingFlags({ corrupted: true, duplicated: true, desecratedMods: ["x"], fracturedMods: ["y"], craftedMods: ["z"] });
+  assert.deepEqual(f.map((x) => x.key), ["corrupted", "mirrored", "fractured", "desecrated", "crafted"]);
+  assert.deepEqual(listingFlags({ explicitMods: ["a"] }), []);
+});
+
+test("parseItem detecta item corrompido", () => {
+  assert.equal(parseItem(RARE).corrupted, false);
+  assert.equal(parseItem(RARE.trimEnd() + "\n--------\nCorrupted\n").corrupted, true);
+});
+
+test("mod desecrated usa o id normal quando asNormal está ligado", () => {
+  const st = { result: [{ id: "explicit", entries: [{ id: "explicit.stat_life", text: "# to maximum Life", type: "explicit" }] },
+    { id: "desecrated", entries: [{ id: "desecrated.stat_life", text: "# to maximum Life", type: "desecrated" }] }] };
+  const raw = `Item Class: Body Armours
+Rarity: Rare
+Doom Shell
+Plate Vest
+--------
+Item Level: 80
+--------
+{ Desecrated Prefix Modifier "Of Test" (Tier: 1) }
++95(80-100) to maximum Life
+`;
+  const item = parseItem(raw);
+  const mods = matchMods(item.mods, buildStatIndex(st));
+  const m = mods.find((x) => x.kind === "desecrated");
+  assert.ok(m, "mod desecrated reconhecido");
+  assert.equal(m.statId, "desecrated.stat_life");
+  assert.equal(m.normalId, "explicit.stat_life");
+  m.enabled = true; m.min = 90;
+  const idsOf = (mm) => buildQuery(item, [mm], {}).query.stats[0].filters.map((f) => f.id);
+  assert.deepEqual(idsOf(m), ["desecrated.stat_life"]);
+  assert.deepEqual(idsOf({ ...m, asNormal: true }), ["explicit.stat_life"]);
+});

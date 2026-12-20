@@ -1,7 +1,7 @@
 import { parseItem, buildStatIndex, matchMods, findBaseType, cleanMarkup, buildFilterIndex, matchProps, resolveBase } from "./lib/parser.js";
 import { buildQuery, shouldAutoSearch } from "./lib/query.js";
 import { createTradeClient, baseTypesFrom, defaultLeague } from "./lib/trade.js";
-import { modText, timeAgo } from "./lib/format.js";
+import { modText, timeAgo, MOD_GROUPS, listingFlags } from "./lib/format.js";
 import { OPTIONS, getSetting, setSetting, fillSelect, fillLeagueSelect } from "./lib/settings.js";
 
 const tauri = window.__TAURI__;
@@ -61,14 +61,15 @@ async function showOverlay() {
   // ajusta a altura antes de mostrar, para não aparecer com o tamanho da vez anterior
   const h = Math.min(Math.ceil(el.panel.getBoundingClientRect().height) + 2, maxH);
   await win.setSize(new LogicalSize(W, h)).catch(() => {});
-  win.show().catch(() => {});
-  win.setFocus().catch(() => {});
+  await win.show().catch(() => {});
+  tauri.core.invoke("restore_game_focus").catch(() => {}); // o teclado volta para o jogo; clique no overlay para usá-lo
 }
 
 async function runPriceCheck() {
   let text = "";
   try { text = await tauri.clipboardManager.readText(); } catch {}
   let item = parseItem(text);
+  state.rawText = text;
   if (!item) {
     // Nada copiado (mouse fora de um item): não abre a janela. Se já estava aberta, só avisa.
     setStatus("Nenhum item copiado. Passe o mouse sobre o item e use o atalho.");
@@ -117,31 +118,60 @@ function renderCard() {
   const shownBase = it.baseTypeRaw || it.baseType;
   $("plate-base").textContent = it.name !== shownBase ? shownBase : "";
   $("meta").textContent = [it.ilvl ? `iLvl ${it.ilvl}` : "", it.quality ? `Qualidade +${it.quality}%` : "", it.reqLevel ? `Requer nível ${it.reqLevel}` : ""].filter(Boolean).join(" · ");
+  const flags = [it.corrupted ? `<span class="flag corrupted">Corrompido</span>` : "", it.mirrored ? `<span class="flag mirrored">Espelhado</span>` : ""].join("");
+  $("flags").innerHTML = flags;
+  $("flags").hidden = !flags;
   renderLines();
 }
+
+const KIND_TAG = { desecrated: "DES", fractured: "FRAC", crafted: "CRAFT" };
+const KIND_NAME = { desecrated: "Desecrated", fractured: "Fractured", crafted: "Crafted" };
 
 function renderLines() {
   let html = "";
   let prev = null;
   state.props.forEach((p, i) => {
-    const min = p.enabled && p.min !== null ? `<input class="min" type="number" data-pmin="${i}" value="${p.min}" title="Valor mínimo" />` : "";
-    html += `<div class="line k-prop${p.filterId ? " can" : ""}${p.enabled ? " on" : ""}" data-p="${i}"><span class="tier"></span><span class="lt">${esc(p.text)}</span>${min}</div>`;
+    const end = p.enabled && p.min !== null
+      ? `<input class="min" type="number" data-pmin="${i}" value="${p.min}" title="Valor mínimo" />`
+      : "";
+    const title = p.filterId ? "Clique para pesquisar por este status" : "O trade não tem filtro para este status";
+    html += `<div class="line k-prop${p.filterId ? " can" : ""}${p.enabled ? " on" : ""}" data-p="${i}" title="${title}"><span class="lside"></span><span class="lt">${esc(p.text)}</span><span class="lend">${end}</span></div>`;
   });
   if (state.props.length && state.mods.length) html += `<div class="sep"></div>`;
   state.mods.forEach((m, i) => {
     const g = groupOf(m.kind);
     if (prev !== null && g !== prev) html += `<div class="sep"></div>`;
     prev = g;
-    const rng = m.range ? `<span class="rng">${fmt(m.range[0])}–${fmt(m.range[1])}</span>` : "";
-    const min = m.enabled && m.min !== null ? `<input class="min" type="number" data-min="${i}" value="${m.min}" title="Valor mínimo" />` : "";
-    const tier = m.tier ? `<span class="tier ${m.affix || ""} t${Math.min(m.tier, 9)}" title="${esc(m.modName || "")} · tier ${m.tier}">${m.affix || ""}${m.tier}</span>` : `<span class="tier"></span>`;
-    html += `<div class="line k-${esc(m.kind)}${m.statId ? " can" : ""}${m.enabled ? " on" : ""}" data-i="${i}">${tier}<span class="lt">${esc(m.text)}</span>${rng}${min}</div>`;
+    const tier = m.tier ? `<span class="tier ${m.affix || ""} t${Math.min(m.tier, 9)}" title="${esc(m.modName || "")} · tier ${m.tier}">${m.affix || ""}${m.tier}</span>` : "";
+    let badge = "";
+    if (KIND_TAG[m.kind]) {
+      const tog = m.normalId ? " tog" : "";
+      const off = m.asNormal ? " off" : "";
+      const name = KIND_NAME[m.kind];
+      const title = m.normalId
+        ? (m.asNormal ? `${name}: pesquisando como mod normal. Clique para pesquisar só ${name}.` : `${name}: clique para pesquisar como mod normal (qualquer um).`)
+        : name;
+      badge = `<span class="kb k-${m.kind}${tog}${off}" data-toggle="${i}" title="${esc(title)}">${KIND_TAG[m.kind]}</span>`;
+    }
+    const roll = m.range ? `Roll ${fmt(m.range[0])}–${fmt(m.range[1])}` : "";
+    const end = m.enabled && m.min !== null
+      ? `<input class="min" type="number" data-min="${i}" value="${m.min}" title="Valor mínimo. ${roll}" />`
+      : m.range ? `<span class="rng">${fmt(m.range[0])}–${fmt(m.range[1])}</span>` : "";
+    html += `<div class="line k-${esc(m.kind)}${m.statId ? " can" : ""}${m.enabled ? " on" : ""}" data-i="${i}"><span class="lside">${tier}${badge}</span><span class="lt">${esc(m.text)}</span><span class="lend">${end}</span></div>`;
   });
   el.lines.innerHTML = html;
 }
 
 el.lines.addEventListener("click", (e) => {
   if (e.target.closest("input")) return;
+  const tog = e.target.closest(".kb.tog");
+  if (tog) {
+    const m = state.mods[Number(tog.dataset.toggle)];
+    m.asNormal = !m.asNormal;
+    renderLines();
+    if (m.enabled) scheduleSearch(300);
+    return;
+  }
   const line = e.target.closest(".line.can");
   if (!line) return;
   const m = line.dataset.p !== undefined ? state.props[Number(line.dataset.p)] : state.mods[Number(line.dataset.i)];
@@ -157,6 +187,22 @@ el.lines.addEventListener("input", (e) => {
   else return;
   scheduleSearch(900);
 });
+
+/* ---------- diagnóstico (o menu copia isto para colar no chat) ---------- */
+function saveDiag(body, res) {
+  try {
+    const diag = {
+      quando: new Date().toISOString(),
+      textoCopiado: state.rawText,
+      status: state.props.map((p) => [p.label, p.value, p.filterId, p.group]),
+      mods: state.mods.map((m) => [m.kind, m.text, m.statId, m.normalId, m.affix, m.tier]),
+      busca: body,
+      resposta: { total: res.total, id: res.id },
+      primeirosAnuncios: state.listings.slice(0, 2),
+    };
+    localStorage.setItem("diag", JSON.stringify(diag).slice(0, 60000));
+  } catch {}
+}
 
 /* ---------- pesquisa ---------- */
 let timer = null;
@@ -179,6 +225,7 @@ async function runSearch() {
     const first = await trade.listings(res.id, (res.result || []).slice(0, 10));
     if (my !== state.token) return; // uma pesquisa mais nova já começou
     Object.assign(state, { searchId: res.id, ids: res.result || [], listings: first, total: res.total || 0 });
+    saveDiag(body, res);
     renderResults();
     setStatus(`Liga ${league}`);
   } catch (e) {
@@ -211,13 +258,14 @@ function renderResults() {
       const p = e.listing?.price;
       const price = p ? `${esc(p.amount)} ${esc(CUR[p.currency] || p.currency)}` : "sem preço";
       const acc = e.listing?.account?.name || "";
-      return `<tr data-i="${i}"><td class="c-pr ${esc(p?.currency || "")}">${price}</td><td class="c-lv">${e.item?.ilvl ?? ""}</td><td class="c-ac">${esc(acc)}</td><td class="c-tm">${esc(timeAgo(e.listing?.indexed))}</td></tr>`;
+      const marks = listingFlags(e.item).map((f) => `<span class="mk ${f.key}" title="${f.title}">${f.text}</span>`).join("");
+      return `<tr data-i="${i}"><td class="c-pr ${esc(p?.currency || "")}">${price}</td><td class="c-lv">${e.item?.ilvl ?? ""}</td><td class="c-fl">${marks}</td><td class="c-ac">${esc(acc)}</td><td class="c-tm">${esc(timeAgo(e.listing?.indexed))}</td></tr>`;
     })
     .join("");
   const more = state.ids.length > state.listings.length ? `<button class="more" id="more">Carregar mais (${state.listings.length} de ${state.ids.length})</button>` : "";
   el.results.innerHTML =
     `<div class="msg">${esc(state.total)} resultados</div>` +
-    `<table class="res"><thead><tr><th class="c-pr">Preço</th><th class="c-lv">iLvl</th><th>Conta</th><th class="c-tm" style="text-align:right">Anunciado</th></tr></thead><tbody>${rows}</tbody></table>` +
+    `<table class="res"><thead><tr><th class="c-pr">Preço</th><th class="c-lv">iLvl</th><th class="c-fl"></th><th>Conta</th><th class="c-tm" style="text-align:right">Anunciado</th></tr></thead><tbody>${rows}</tbody></table>` +
     more;
 }
 el.results.addEventListener("click", (e) => { if (e.target.id === "more") loadMore(); });
@@ -231,24 +279,21 @@ function fillValues(name, values, mode) {
 
 function tipHtml(entry) {
   const it = entry.item || {};
-  const block = (cls, arr) => (arr || []).map((m) => `<div class="m ${cls}">${esc(modText(m))}</div>`).join("");
+  const block = (cls, arr) => (arr || []).map((m) => `<div class="m mod-${cls}">${esc(modText(m))}</div>`).join("");
   const props = (it.properties || []).map((p) => `<div class="prop">${esc(fillValues(cleanMarkup(p.name || ""), p.values, p.displayMode))}</div>`).join("");
   const reqs = (it.requirements || []).map((p) => esc(fillValues(cleanMarkup(p.name || ""), p.values, p.displayMode))).join(", ");
   const parts = [
     props,
     reqs ? `<div class="req">Requer: ${reqs}</div>` : "",
-    block("mod-i", it.enchantMods),
-    block("mod-i", it.implicitMods),
-    block("mod-r", it.runeMods),
-    block("mod-f", it.fracturedMods),
-    block("mod-e", it.desecratedMods),
-    block("mod-e", it.explicitMods),
+    ...MOD_GROUPS.map(([field, kind]) => block(kind, it[field])),
   ].filter(Boolean);
   const p = entry.listing?.price;
   const seller = entry.listing?.account?.name ? `${esc(entry.listing.account.name)}${p ? ` · ${esc(p.amount)} ${esc(CUR[p.currency] || p.currency)}` : ""}` : "";
+  const states = [it.corrupted ? `<div class="corrupt">Corrompido</div>` : "", it.duplicated ? `<div class="mirror">Espelhado</div>` : ""].join("");
   return `<div class="tn rarity-${esc(it.rarity || "Normal")}">${esc(cleanMarkup(it.name || it.typeLine || ""))}</div>` +
     (it.name ? `<div class="tb">${esc(cleanMarkup(it.typeLine || ""))}</div>` : "") +
     parts.map((x) => `<div class="tsep"></div>${x}`).join("") +
+    (states ? `<div class="tsep"></div>${states}` : "") +
     (seller ? `<div class="seller">${seller}</div>` : "");
 }
 
