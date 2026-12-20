@@ -322,12 +322,12 @@ pub fn run() {
             }
             tray.build(app)?;
 
-            // Procura atualização ao abrir e depois a cada 20 minutos.
+            // Procura atualização ao abrir e depois a cada 5 minutos.
             let handle = app.handle().clone();
             std::thread::spawn(move || -> () {
                 loop {
                     tauri::async_runtime::block_on(check_update_status(handle.clone()));
-                    std::thread::sleep(std::time::Duration::from_secs(20 * 60));
+                    std::thread::sleep(std::time::Duration::from_secs(5 * 60));
                 }
             });
 

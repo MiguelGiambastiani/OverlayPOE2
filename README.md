@@ -5,7 +5,7 @@ Overlay para Path of Exile 2, feito com [Tauri 2](https://tauri.app) (Rust + HTM
 ## Instalar
 
 Baixe o `OverlayPOE2_x.y.z_x64-setup.exe` da [última Release](https://github.com/MiguelGiambastiani/OverlayPOE2/releases/latest) e rode.
-Depois disso o overlay procura versões novas ao abrir e a cada 20 minutos. Quando acha, aparece uma barra no fim do menu com **Reiniciar para atualizar**.
+Depois disso o overlay procura versões novas ao abrir e a cada 5 minutos. Quando acha, aparece uma barra no fim do menu com **Reiniciar para atualizar**.
 
 Deixe o jogo em **Janela sem bordas** (Windowed Fullscreen) para o overlay aparecer por cima.
 
