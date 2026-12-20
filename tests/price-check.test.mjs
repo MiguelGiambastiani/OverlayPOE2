@@ -371,3 +371,28 @@ test("pesquisa rápida: marca mods de afixo; waystone marca status menos Revives
   assert.deepEqual(props.map((p) => !!p.enabled), [true, false, true, false]);
   assert.equal(!!wm[0].enabled, false);
 });
+
+test("mod híbrido (um cabeçalho, duas linhas) conta como um só modificador", () => {
+  const it = parseItem(`Item Class: Staves
+Rarity: Rare
+Glyph Gnarl
+Rending Staff
+--------
+Item Level: 81
+--------
+{ Prefix Modifier "Apocalyptic" (Tier: 1) }
++5 to Level of all Chaos Spell Skills
+{ Crafted Suffix Modifier "of the Stars" (Tier: 1) }
+Gain 13(11-16)% of Elemental Damage as Extra Cold Damage
+41(39-47)% increased Cast Speed
+`);
+  const mods = matchMods(it.mods, new Map());
+  assert.equal(mods.length, 3);
+  assert.equal(modCountText(mods), "2 modificadores · 1 prefixo · 1 sufixo");
+  const rows = listingMods({ explicitMods: [
+    { description: "A", domain: "explicit", mods: [{ name: "X", tier: "P1" }] },
+    { description: "B", domain: "crafted", mods: [{ name: "of the Stars", tier: "S1" }] },
+    { description: "C", domain: "crafted", mods: [{ name: "of the Stars", tier: "S1" }] },
+  ] });
+  assert.equal(modCountText(rows), "2 modificadores · 1 prefixo · 1 sufixo");
+});

@@ -108,11 +108,11 @@ async function runPriceCheck() {
   renderCard();
   el.controls.hidden = false;
 
-  await showOverlay();
-
   autoSearching = !quick;
   lastSearch = 0;
-  runSearch();
+  const searching = runSearch(); // a pesquisa começa já, sem esperar a janela aparecer
+  await showOverlay();
+  await searching;
 }
 
 /* ---------- cartão do item ---------- */
@@ -246,19 +246,25 @@ async function runSearch() {
   if (now - lastSearch < 1500) return; // evita pesquisas coladas (clique duplo)
   lastSearch = now;
   const my = ++state.token;
+  let timing = "";
   el.results.hidden = false;
   el.results.innerHTML = `<div class="msg">Pesquisando…</div>`;
   setStatus("Pesquisando no trade…");
   try {
     const body = buildQuery(state.item, state.mods, { status: getSetting("status"), currency: getSetting("currency"), indexed: getSetting("indexed"), anyBase: state.anyBase }, state.props);
     const league = el.league.value || "Standard";
+    const t0 = performance.now();
     const res = await trade.search(league, body);
+    const t1 = performance.now();
+    if (my === state.token) el.results.innerHTML = `<div class="msg">${esc(res.total || 0)} resultados. Carregando anúncios…</div>`;
     const first = await trade.listings(res.id, (res.result || []).slice(0, 10));
+    const t2 = performance.now();
+    timing = ` · busca ${((t1 - t0) / 1000).toFixed(1)}s + anúncios ${((t2 - t1) / 1000).toFixed(1)}s`;
     if (my !== state.token) return; // uma pesquisa mais nova já começou
     Object.assign(state, { searchId: res.id, ids: res.result || [], listings: first, total: res.total || 0 });
     saveDiag(body, res);
     renderResults();
-    setStatus(`Liga ${league}`);
+    setStatus(`Liga ${league}${timing}`);
   } catch (e) {
     if (my !== state.token) return;
     el.results.innerHTML = `<div class="msg">${esc(e.message)}</div>`;

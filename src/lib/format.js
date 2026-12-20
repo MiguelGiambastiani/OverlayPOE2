@@ -63,7 +63,8 @@ export function listingMods(item) {
         continue;
       }
       const tier = m && typeof m === "object" ? String(m.mods?.[0]?.tier || "") : "";
-      const row = { kind, text, affix: /^[PS]/.test(tier) ? tier[0] : null };
+      const name = m && typeof m === "object" ? String(m.mods?.[0]?.name || "") : "";
+      const row = { kind, text, affix: /^[PS]/.test(tier) ? tier[0] : null, gid: name && tier ? `${name}|${tier}` : null };
       seen.set(text, row);
       out.push(row);
     }
@@ -89,9 +90,18 @@ export function listingFlags(item) {
 
 const AFFIX_KINDS = new Set(["explicit", "desecrated", "fractured", "crafted"]);
 
-/** "6 modificadores · 3 prefixos · 3 sufixos" a partir de linhas com { kind, affix }. */
+/** "6 modificadores · 3 prefixos · 3 sufixos". Mods híbridos (várias linhas, um cabeçalho) contam uma vez. */
 export function modCountText(rows) {
-  const list = (rows || []).filter((r) => AFFIX_KINDS.has(r.kind));
+  const seen = new Set();
+  const list = [];
+  for (const r of rows || []) {
+    if (!AFFIX_KINDS.has(r.kind)) continue;
+    if (r.gid) {
+      if (seen.has(r.gid)) continue;
+      seen.add(r.gid);
+    }
+    list.push(r);
+  }
   if (!list.length) return "";
   const p = list.filter((r) => r.affix === "P").length;
   const s = list.filter((r) => r.affix === "S").length;

@@ -122,12 +122,14 @@ export function parseItem(raw) {
   }
 
   const mods = [];
+  let headerId = 0;
   if (ilvlSection >= 0) {
     for (const sec of sections.slice(ilvlSection + 1)) {
       let meta = null;
       for (const line of sec) {
         if (line.startsWith("{")) {
           meta = parseModHeader(line);
+          headerId++;
           continue;
         }
         if (SKIP_RE.test(line)) continue;
@@ -153,6 +155,7 @@ export function parseItem(raw) {
           affix: meta?.affix ?? null,
           tier: meta?.tier ?? null,
           modName: meta?.modName ?? null,
+          gid: meta ? `h${headerId}` : null, // linhas do mesmo cabeçalho são um único modificador (híbrido)
           range: ranges.length ? [avg(ranges.map((r) => r[0])), avg(ranges.map((r) => r[1]))] : null,
           hasNumber: nums.length > 0,
         });
