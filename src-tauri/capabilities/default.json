@@ -23,6 +23,9 @@
         },
         {
           "url": "https://web.poecdn.com/*"
+        },
+        {
+          "url": "https://poe.ninja/*"
         }
       ]
     },

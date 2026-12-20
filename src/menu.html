@@ -9,38 +9,60 @@
 </head>
 <body>
   <main class="shell">
-    <nav class="side">
-      <div class="brand">OverlayPOE2</div>
-      <button class="nav active" data-page="home">Início</button>
+    <nav class="rail">
+      <button class="rbtn active" data-page="home" title="Início"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg></button>
+      <button class="rbtn" data-page="market" title="Market Prices"><svg viewBox="0 0 24 24"><path d="M12 3v18M6 21h12M4 7h16M4 7l-2.5 7a3.5 3.5 0 0 0 5 0L4 7zM20 7l-2.5 7a3.5 3.5 0 0 0 5 0L20 7z"/></svg></button>
       <div class="grow"></div>
-      <button class="nav" data-page="keys">Atalhos</button>
-      <button class="nav" data-page="options">Opções</button>
-      <div class="ver" id="version"></div>
+      <button class="rbtn" data-page="keys" title="Atalhos"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg></button>
+      <button class="rbtn" data-page="options" title="Opções"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
     </nav>
+
+    <aside class="subnav" id="subnav" hidden>
+      <div class="subhead">PESSOAL</div>
+      <button class="sub active" data-mk="__fav"><span class="ico">★</span>Favoritos</button>
+      <div class="subhead">MERCADO</div>
+      <div id="mk-types"></div>
+    </aside>
 
     <div class="main">
       <header class="titlebar" data-tauri-drag-region>
         <span class="title" id="page-title" data-tauri-drag-region>Início</span>
-        <span class="version" data-tauri-drag-region></span>
+        <span class="version" id="version" data-tauri-drag-region></span>
         <button class="close" id="hide" title="Fechar (Esc)">✕</button>
       </header>
 
       <div class="pages">
         <section class="page" id="page-home">
+          <div class="banner">
+            <div class="hello" id="hello">Bem-vindo!</div>
+            <div class="muted">Pronto para a próxima aventura?</div>
+          </div>
           <div class="box">
             <h2>Overlay ativo</h2>
             <p class="muted">Deixe o Path of Exile 2 em <b>Janela sem bordas</b> (Windowed Fullscreen) para o overlay aparecer por cima do jogo.</p>
-            <p class="muted">Passe o mouse sobre um item e use o atalho do price check. A janela só aparece quando um item é copiado.</p>
-          </div>
-          <div class="box">
-            <h2>Atalhos atuais</h2>
             <table class="keys">
               <tr><td id="home-price"></td><td>Price check do item sob o mouse</td></tr>
               <tr><td id="home-menu"></td><td>Abrir / fechar este menu</td></tr>
               <tr><td><kbd>Esc</kbd></td><td>Fechar a janela em foco</td></tr>
             </table>
-            <p class="muted">Para mudar, abra <b>Atalhos</b> no canto de baixo.</p>
           </div>
+          <div class="cols">
+            <div class="box"><h2>Favoritos</h2><div id="home-favs" class="mini"><p class="muted">Marque itens na página Market Prices.</p></div></div>
+            <div class="box"><h2>Mais subiram</h2><div id="home-up" class="mini"><p class="muted">Carregando…</p></div></div>
+            <div class="box"><h2>Mais caíram</h2><div id="home-down" class="mini"><p class="muted">Carregando…</p></div></div>
+          </div>
+        </section>
+
+        <section class="page" id="page-market" hidden>
+          <div class="mk-head">
+            <div>
+              <h1 id="mk-title">Currency</h1>
+              <div class="muted" id="mk-sub"></div>
+            </div>
+          </div>
+          <div class="mk-search"><input type="search" id="mk-q" placeholder="Pesquisar itens…" autocomplete="off" spellcheck="false" /></div>
+          <div id="mk-table"></div>
+          <p class="muted" id="mk-credit">Preços do poe.ninja (atualizam cerca de 1 vez por hora). Não é afiliado à Grinding Gear Games.</p>
         </section>
 
         <section class="page" id="page-keys" hidden>

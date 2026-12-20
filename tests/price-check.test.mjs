@@ -410,3 +410,29 @@ test("Item Level e Requires Level têm filtro do trade", () => {
   const r = matchProps([{ label: "Item Level", value: 81 }, { label: "Requires Level", value: 62, exact: true }], buildFilterIndex({ result: [] }));
   assert.deepEqual(r.map((x) => [x.group, x.filterId]), [["type_filters", "ilvl"], ["req_filters", "lvl"]]);
 });
+
+import { parseOverview, normalizeSpark, formatPrice, formatChange, pickLeague, sortRows } from "../src/lib/market.js";
+
+test("market: parseOverview junta linhas, nomes e ícones", () => {
+  const r = parseOverview({
+    core: { primary: "divine", items: [{ id: "divine", name: "Divine Orb", image: "/a/d.png" }, { id: "chaos", name: "Chaos Orb", image: "/a/c.png" }] },
+    lines: [{ id: "chaos", primaryValue: 0.2, volumePrimaryValue: 1500, sparkline: { data: [1, 2, null, 3], totalChange: 12.5 } }],
+  });
+  assert.equal(r.primary, "Divine Orb");
+  assert.equal(r.rows[0].name, "Chaos Orb");
+  assert.equal(r.rows[0].change, 12.5);
+  assert.match(r.rows[0].icon, /^https:\/\/web\.poecdn\.com\//);
+});
+test("market: normalizeSpark calcula variação de lista simples", () => {
+  assert.equal(normalizeSpark([10, 12, 15]).change, 50);
+});
+test("market: formatPrice inverte abaixo de 1", () => {
+  assert.equal(formatPrice(4).text, "4");
+  assert.equal(formatPrice(0.25).text, "4 ↔ 1");
+  assert.equal(formatChange(-3.2), "-3.2%");
+});
+test("market: pickLeague e sortRows", () => {
+  assert.equal(pickLeague([{ id: "Fate" }, { id: "Standard" }], "Standard"), "Standard");
+  assert.equal(pickLeague([{ id: "Fate" }, { id: "Standard" }], "Outra"), "Fate");
+  assert.deepEqual(sortRows([{ name: "a", price: 1 }, { name: "b", price: 5 }], "price", -1).map((x) => x.name), ["b", "a"]);
+});

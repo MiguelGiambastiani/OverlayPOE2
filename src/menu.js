@@ -7,13 +7,20 @@ const invoke = tauri.core.invoke;
 const $ = (id) => document.getElementById(id);
 
 /* ---------- navegação ---------- */
-const titles = { home: "Início", keys: "Atalhos", options: "Opções" };
-document.querySelectorAll(".nav").forEach((btn) =>
+import { initMarket } from "./market-ui.js";
+const titles = { home: "Início", market: "Market Prices", keys: "Atalhos", options: "Opções" };
+const market = initMarket({ fetchFn: (url, init) => tauri.http.fetch(url, init), $ });
+let marketLoaded = false;
+document.querySelectorAll(".rbtn").forEach((btn) =>
   btn.addEventListener("click", () => {
     cancelRecord();
-    document.querySelectorAll(".nav").forEach((b) => b.classList.toggle("active", b === btn));
-    document.querySelectorAll(".page").forEach((p) => (p.hidden = p.id !== `page-${btn.dataset.page}`));
-    $("page-title").textContent = titles[btn.dataset.page];
+    const page = btn.dataset.page;
+    document.querySelectorAll(".rbtn").forEach((b) => b.classList.toggle("active", b === btn));
+    document.querySelectorAll(".page").forEach((p) => (p.hidden = p.id !== `page-${page}`));
+    $("subnav").hidden = page !== "market";
+    $("page-title").textContent = titles[page];
+    if (page === "market" && !marketLoaded) { marketLoaded = true; market.show("Currency"); }
+    if (page === "home") market.home();
   })
 );
 
@@ -154,6 +161,7 @@ function readCache(key) {
 $("copy-diag").addEventListener("click", async () => {
   const out = [];
   out.push(`Versão: ${$("version").textContent}`);
+  out.push(`Amostra poe.ninja: ${localStorage.getItem("market:sample") || "(nenhuma)"}`);
   out.push(`Último price check:\n${localStorage.getItem("diag") || "(nenhum ainda)"}`);
   const filters = readCache("filters");
   const groups = filters?.result || filters;
@@ -184,6 +192,7 @@ async function renderSession() {
     return;
   }
   const saved = localStorage.getItem("s:poename");
+  $("hello").textContent = saved ? `Bem-vindo, ${saved.split("#")[0]}!` : "Bem-vindo!";
   $("acct-msg").textContent = saved ? `Conta conectada: ${saved}` : "Conta conectada.";
   if (saved) return;
   const name = await trade.accountName();
@@ -197,6 +206,7 @@ $("sess-clear").addEventListener("click", () => {
   localStorage.removeItem("s:poesessid");
   localStorage.removeItem("s:poename");
   renderSession();
+market.home();
 });
 
 $("sess-login").addEventListener("click", async () => {
@@ -214,5 +224,7 @@ $("sess-login").addEventListener("click", async () => {
   }
   btn.disabled = false;
   renderSession();
+market.home();
 });
 renderSession();
+market.home();

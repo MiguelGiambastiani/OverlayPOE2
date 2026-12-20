@@ -1,0 +1,142 @@
+// Preços de mercado (poe.ninja, API de economia do PoE2). Respostas em cache para não sobrecarregar o serviço.
+
+const BASE = "https://poe.ninja/poe2/api/economy";
+const UA = "OverlayPOE2 (+https://github.com/MiguelGiambastiani/OverlayPOE2)";
+const OVERVIEW_TTL = 15 * 60 * 1000;
+const LEAGUES_TTL = 6 * 60 * 60 * 1000;
+
+export const MARKET_TYPES = [
+  ["Currency", "Currency"],
+  ["Essences", "Essences"],
+  ["Delirium", "Delirium"],
+  ["Breach", "Breach"],
+  ["Abyss", "Abyss"],
+  ["Ritual", "Ritual"],
+  ["Fragments", "Fragments"],
+  ["Runes", "Runes"],
+  ["SoulCores", "Soul Cores"],
+  ["Idols", "Idols"],
+  ["UncutGems", "Uncut Gems"],
+  ["Expedition", "Expedition"],
+  ["LineageSupportGems", "Lineage Gems"],
+  ["Verisium", "Verisium"],
+  ["Forgemarks", "Forgemarks"],
+];
+
+export function iconUrl(src) {
+  if (!src || typeof src !== "string") return "";
+  if (/^https?:\/\//i.test(src)) return src;
+  if (src.startsWith("//")) return `https:${src}`;
+  return `https://web.poecdn.com/${src.replace(/^\//, "")}`;
+}
+
+/** Histórico: aceita lista simples ou objeto ({ data|dataPoints|points|values, totalChange }). */
+export function normalizeSpark(sp) {
+  let pts = [];
+  let change = null;
+  if (Array.isArray(sp)) pts = sp;
+  else if (sp && typeof sp === "object") {
+    pts = sp.data || sp.dataPoints || sp.points || sp.values || Object.values(sp).find(Array.isArray) || [];
+    if (typeof sp.totalChange === "number") change = sp.totalChange;
+    else if (typeof sp.change === "number") change = sp.change;
+  }
+  pts = pts.map((v) => (typeof v === "number" && Number.isFinite(v) ? v : null));
+  const real = pts.filter((v) => v !== null);
+  if (change === null && real.length >= 2 && real[0] !== 0) change = ((real[real.length - 1] - real[0]) / Math.abs(real[0])) * 100;
+  return { points: pts, change };
+}
+
+/** Resposta do exchange overview -> { primary, primaryIcon, rows[] }. Tolerante a variações de formato. */
+export function parseOverview(json) {
+  const core = json?.core || {};
+  const items = new Map();
+  for (const it of core.items || []) if (it && it.id !== undefined) items.set(String(it.id), it);
+  const primaryId = core.primary !== undefined ? String(core.primary) : "";
+  const primary = items.get(primaryId) || {};
+  const rows = [];
+  for (const l of json?.lines || []) {
+    const id = String(l.id ?? l.detailsId ?? "");
+    if (!id) continue;
+    const it = items.get(id) || {};
+    const spark = normalizeSpark(l.sparkline ?? l.sparkLine);
+    rows.push({
+      id,
+      name: it.name || l.name || id,
+      icon: iconUrl(it.image || it.icon || l.icon),
+      price: Number(l.primaryValue ?? l.value ?? 0),
+      volume: Number(l.volumePrimaryValue ?? l.volume ?? 0),
+      change: spark.change,
+      spark: spark.points,
+    });
+  }
+  return { primary: primary.name || primaryId, primaryIcon: iconUrl(primary.image || primary.icon), rows };
+}
+
+export function formatNum(n) {
+  if (!Number.isFinite(n)) return "–";
+  const abs = Math.abs(n);
+  if (abs >= 1e6) return `${(n / 1e6).toFixed(abs >= 1e7 ? 1 : 2).replace(/\.?0+$/, "")}M`;
+  if (abs >= 1e3) return `${(n / 1e3).toFixed(abs >= 1e4 ? 1 : 2).replace(/\.?0+$/, "")}K`;
+  if (abs >= 100) return String(Math.round(n));
+  if (abs >= 10) return n.toFixed(1).replace(/\.0$/, "");
+  return n.toFixed(2).replace(/\.?0+$/, "");
+}
+
+/** Preço na moeda base; abaixo de 1 mostra "quantos por 1 da base" (ex.: 3,13 ↔ 1). */
+export function formatPrice(price) {
+  if (!(price > 0)) return { text: "–", inverted: false };
+  if (price >= 1) return { text: formatNum(price), inverted: false };
+  return { text: `${formatNum(1 / price)} ↔ 1`, inverted: true };
+}
+
+export function formatChange(c) {
+  if (c === null || c === undefined || !Number.isFinite(c)) return "";
+  return `${c > 0 ? "+" : ""}${formatNum(c)}%`;
+}
+
+const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+/** Escolhe a liga do poe.ninja que corresponde à liga do trade (senão a primeira, a liga atual). */
+export function pickLeague(leagues, wanted) {
+  const list = (Array.isArray(leagues) ? leagues : leagues?.leagues || []).map((l) => (typeof l === "string" ? { id: l, name: l } : l));
+  if (!list.length) return null;
+  const w = norm(wanted || "").replace(/\bthe\b/g, "").replace(/\s+/g, " ").trim();
+  const hit = list.find((l) => norm(l.id || l.name).replace(/\bthe\b/g, "").replace(/\s+/g, " ").trim() === w);
+  return (hit || list[0]).id || list[0].name;
+}
+
+export function sortRows(rows, key = "price", dir = -1) {
+  const val = (r) => (key === "name" ? r.name.toLowerCase() : key === "change" ? r.change ?? -Infinity : key === "volume" ? r.volume : r.price);
+  return [...rows].sort((a, b) => {
+    const x = val(a), y = val(b);
+    return (x < y ? -1 : x > y ? 1 : 0) * dir;
+  });
+}
+
+export function createMarketClient(fetchFn, storage) {
+  async function get(url, key, ttl) {
+    try {
+      const saved = JSON.parse(storage.getItem(key) || "null");
+      if (saved && Date.now() - saved.t < ttl) return { data: saved.data, t: saved.t };
+    } catch {}
+    const res = await fetchFn(url, { headers: { "User-Agent": UA, Accept: "application/json" } });
+    if (res.status === 429) throw new Error("O poe.ninja pediu uma pausa. Tente de novo em alguns minutos.");
+    if (!res.ok) throw new Error(`O poe.ninja respondeu HTTP ${res.status}.`);
+    const data = await res.json();
+    const t = Date.now();
+    try { storage.setItem(key, JSON.stringify({ t, data })); } catch {}
+    return { data, t };
+  }
+  return {
+    async league(wanted) {
+      const { data } = await get(`${BASE}/leagues`, "market:leagues", LEAGUES_TTL);
+      return pickLeague(data, wanted);
+    },
+    async overview(league, type) {
+      const url = `${BASE}/exchange/current/overview?league=${encodeURIComponent(league)}&type=${encodeURIComponent(type)}`;
+      const { data, t } = await get(url, `market:${league}:${type}`, OVERVIEW_TTL);
+      try { storage.setItem("market:sample", JSON.stringify({ type, lines: (data.lines || []).slice(0, 2), core: { primary: data.core?.primary, items: (data.core?.items || []).slice(0, 2) } })); } catch {}
+      return { ...parseOverview(data), updated: t };
+    },
+  };
+}
