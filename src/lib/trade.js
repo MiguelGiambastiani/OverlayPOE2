@@ -61,6 +61,27 @@ export function createTradeClient(fetchFn, storage) {
       });
     },
 
+    /** Nome da conta logada (ex.: Nome#1234), ou null se não deu para descobrir. */
+    async accountName() {
+      const h = sessionHeaders();
+      if (!h.Cookie) return null;
+      try {
+        const r = await fetchFn("https://www.pathofexile.com/api/profile", { headers: { ...headers, ...h } });
+        if (r.ok) {
+          const j = await r.json();
+          if (j && typeof j.name === "string" && j.name) return j.name;
+        }
+      } catch {}
+      try {
+        const r = await fetchFn("https://www.pathofexile.com/my-account", { headers: { "User-Agent": UA, Accept: "text/html", ...h } });
+        if (r.ok) {
+          const m = (await r.text()).match(/\/account\/view-profile\/([^"'?#<\s]+)/);
+          if (m) return decodeURIComponent(m[1]).replace(/-(\d+)$/, "#$1");
+        }
+      } catch {}
+      return null;
+    },
+
     hasSession: () => Object.keys(sessionHeaders()).length > 0,
 
     /** Viajar para o hideout do vendedor (um clique = um pedido, o mesmo botão do site de trade). */

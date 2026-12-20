@@ -323,3 +323,16 @@ test("cliente do trade manda o cookie só quando há POESESSID válido e chama /
   store.set("s:poesessid", "inválido; x=y");
   assert.equal(t.hasSession(), false);
 });
+
+test("accountName lê o nome do perfil e cai para a página da conta", async () => {
+  const { createTradeClient } = await import("../src/lib/trade.js");
+  const store = new Map([["s:poesessid", "abcdef0123456789abcdef0123456789"]]);
+  const storage = { getItem: (k) => store.get(k) ?? null, setItem: () => {} };
+  const ok = (body) => ({ ok: true, status: 200, headers: new Map(), json: async () => body, text: async () => String(body) });
+  const a = createTradeClient(async () => ok({ name: "Fulano#1234" }), storage);
+  assert.equal(await a.accountName(), "Fulano#1234");
+  const b = createTradeClient(async (url) => (url.includes("/api/profile") ? { ok: false, status: 404 } : ok('<a href="/account/view-profile/Fulano-1234">')), storage);
+  assert.equal(await b.accountName(), "Fulano#1234");
+  store.clear();
+  assert.equal(await createTradeClient(async () => ok({}), storage).accountName(), null);
+});

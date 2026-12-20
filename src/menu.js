@@ -171,21 +171,33 @@ $("copy-diag").addEventListener("click", async () => {
   }
 });
 
-/* ---------- conta (cookie de sessão para o hideout) ---------- */
-function renderSession() {
-  const has = /^[A-Za-z0-9]{16,64}$/.test((localStorage.getItem("s:poesessid") || "").trim());
-  $("acct-msg").textContent = has ? "Conta conectada. O botão de hideout aparece nos anúncios de compra direta." : "Necessária só para o botão de viajar ao hideout (compra direta). Fica guardada neste computador.";
-  $("s-sess").value = "";
-  $("sess-clear").hidden = !has;
+/* ---------- conta ---------- */
+const SESS_RE = /^[A-Za-z0-9]{16,64}$/;
+const hasSession = () => SESS_RE.test((localStorage.getItem("s:poesessid") || "").trim());
+
+async function renderSession() {
+  const on = hasSession();
+  $("sess-login").hidden = on;
+  $("sess-clear").hidden = !on;
+  if (!on) {
+    $("acct-msg").textContent = "Entre com sua conta para usar o botão de viajar ao hideout nas compras diretas.";
+    return;
+  }
+  const saved = localStorage.getItem("s:poename");
+  $("acct-msg").textContent = saved ? `Conta conectada: ${saved}` : "Conta conectada.";
+  if (saved) return;
+  const name = await trade.accountName();
+  if (name && hasSession()) {
+    localStorage.setItem("s:poename", name);
+    $("acct-msg").textContent = `Conta conectada: ${name}`;
+  }
 }
-$("sess-save").addEventListener("click", () => {
-  const v = $("s-sess").value.trim();
-  if (!/^[A-Za-z0-9]{16,64}$/.test(v)) { $("acct-msg").textContent = "Esse valor não parece um POESESSID (letras e números, sem espaços)."; return; }
-  localStorage.setItem("s:poesessid", v);
+
+$("sess-clear").addEventListener("click", () => {
+  localStorage.removeItem("s:poesessid");
+  localStorage.removeItem("s:poename");
   renderSession();
 });
-$("sess-clear").addEventListener("click", () => { localStorage.removeItem("s:poesessid"); renderSession(); });
-renderSession();
 
 $("sess-login").addEventListener("click", async () => {
   const btn = $("sess-login");
@@ -194,10 +206,13 @@ $("sess-login").addEventListener("click", async () => {
   try {
     const v = await tauri.core.invoke("poe_login");
     localStorage.setItem("s:poesessid", v);
-    renderSession();
+    localStorage.removeItem("s:poename");
   } catch (e) {
     $("acct-msg").textContent = String(e);
-  } finally {
     btn.disabled = false;
+    return;
   }
+  btn.disabled = false;
+  renderSession();
 });
+renderSession();
