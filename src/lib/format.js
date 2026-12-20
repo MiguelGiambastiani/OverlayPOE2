@@ -62,7 +62,8 @@ export function listingMods(item) {
         if (SPECIAL.has(kind) && !SPECIAL.has(prev.kind)) prev.kind = kind;
         continue;
       }
-      const row = { kind, text };
+      const tier = m && typeof m === "object" ? String(m.mods?.[0]?.tier || "") : "";
+      const row = { kind, text, affix: /^[PS]/.test(tier) ? tier[0] : null };
       seen.set(text, row);
       out.push(row);
     }
@@ -84,4 +85,17 @@ export function listingFlags(item) {
   if (it.desecrated || kinds.has("desecrated")) out.push({ key: "desecrated", text: "D", title: "Tem mod desecrated" });
   if (kinds.has("crafted")) out.push({ key: "crafted", text: "Cr", title: "Tem mod crafted" });
   return out;
+}
+
+const AFFIX_KINDS = new Set(["explicit", "desecrated", "fractured", "crafted"]);
+
+/** "6 modificadores · 3 prefixos · 3 sufixos" a partir de linhas com { kind, affix }. */
+export function modCountText(rows) {
+  const list = (rows || []).filter((r) => AFFIX_KINDS.has(r.kind));
+  if (!list.length) return "";
+  const p = list.filter((r) => r.affix === "P").length;
+  const s = list.filter((r) => r.affix === "S").length;
+  let t = `${list.length} ${list.length === 1 ? "modificador" : "modificadores"}`;
+  if (p + s === list.length) t += ` · ${p} ${p === 1 ? "prefixo" : "prefixos"} · ${s} ${s === 1 ? "sufixo" : "sufixos"}`;
+  return t;
 }

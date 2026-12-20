@@ -1,7 +1,7 @@
 import { parseItem, buildStatIndex, matchMods, findBaseType, cleanMarkup, buildFilterIndex, matchProps, resolveBase } from "./lib/parser.js";
 import { buildQuery, shouldAutoSearch } from "./lib/query.js";
 import { createTradeClient, baseTypesFrom, defaultLeague } from "./lib/trade.js";
-import { modText, timeAgo, listingMods, listingFlags } from "./lib/format.js";
+import { modText, timeAgo, listingMods, listingFlags, modCountText } from "./lib/format.js";
 import { OPTIONS, getSetting, setSetting, fillSelect, fillLeagueSelect } from "./lib/settings.js";
 
 const tauri = window.__TAURI__;
@@ -22,7 +22,7 @@ const W = 440;
 const maxH = Math.floor(window.screen.availHeight * 0.92);
 el.panel.style.maxHeight = `${maxH - 2}px`;
 
-const state = { item: null, mods: [], props: [], searchId: "", ids: [], listings: [], total: 0, token: 0 };
+const state = { item: null, mods: [], props: [], searchId: "", ids: [], listings: [], total: 0, token: 0, anyBase: false };
 let data = null;
 let positioned = false;
 
@@ -87,6 +87,7 @@ async function runPriceCheck() {
   }
   loadFilters();
   el.tip.hidden = true;
+  state.anyBase = false;
   state.token++;
   try {
     const { statIndex, baseTypes, knownBases, filterIndex } = await loadData();
@@ -122,7 +123,20 @@ function renderCard() {
   $("plate").className = `plate rarity-${it.rarity}`;
   $("plate-name").textContent = it.name;
   const shownBase = it.baseTypeRaw || it.baseType;
-  $("plate-base").textContent = it.name !== shownBase ? shownBase : "";
+  const pb = $("plate-base");
+  const canToggle = !!(it.anyCategory && it.baseType && it.rarity !== "Unique");
+  if (canToggle) {
+    pb.className = `plate-base tog ${state.anyBase ? "off" : "on"}`;
+    pb.innerHTML = `<span class="bchk">${state.anyBase ? "" : "✔"}</span>${esc(shownBase)}`;
+    pb.title = state.anyBase ? "Desmarcado: pesquisa qualquer item dessa categoria. Clique para pesquisar só esta base." : "Marcado: pesquisa só esta base. Clique para pesquisar toda a categoria.";
+  } else {
+    pb.className = "plate-base";
+    pb.textContent = it.name !== shownBase ? shownBase : "";
+    pb.title = "";
+  }
+  const mc = modCountText(state.mods);
+  $("modcount").textContent = mc;
+  $("modcount").hidden = !mc;
   $("meta").textContent = [it.ilvl ? `iLvl ${it.ilvl}` : "", it.quality ? `Qualidade +${it.quality}%` : "", it.reqLevel ? `Requer nível ${it.reqLevel}` : ""].filter(Boolean).join(" · ");
   const flags = [it.corrupted ? `<span class="flag corrupted">Corrompido</span>` : "", it.mirrored ? `<span class="flag mirrored">Espelhado</span>` : ""].join("");
   $("flags").innerHTML = flags;
@@ -167,6 +181,12 @@ function renderLines() {
   });
   el.lines.innerHTML = html;
 }
+
+$("plate-base").addEventListener("click", () => {
+  if (!$("plate-base").classList.contains("tog")) return;
+  state.anyBase = !state.anyBase;
+  renderCard();
+});
 
 el.lines.addEventListener("click", (e) => {
   if (e.target.closest("input")) return;
@@ -228,7 +248,7 @@ async function runSearch() {
   el.results.innerHTML = `<div class="msg">Pesquisando…</div>`;
   setStatus("Pesquisando no trade…");
   try {
-    const body = buildQuery(state.item, state.mods, { status: getSetting("status"), currency: getSetting("currency"), indexed: getSetting("indexed") }, state.props);
+    const body = buildQuery(state.item, state.mods, { status: getSetting("status"), currency: getSetting("currency"), indexed: getSetting("indexed"), anyBase: state.anyBase }, state.props);
     const league = el.league.value || "Standard";
     const res = await trade.search(league, body);
     const first = await trade.listings(res.id, (res.result || []).slice(0, 10));
@@ -311,11 +331,13 @@ function tipHtml(entry) {
   const props = (it.properties || []).map((p) => `<div class="prop">${esc(fillValues(cleanMarkup(p.name || ""), p.values, p.displayMode))}</div>`).join("");
   const reqs = (it.requirements || []).map((p) => esc(fillValues(cleanMarkup(p.name || ""), p.values, p.displayMode))).join(", ");
   const socks = Array.isArray(it.sockets) && it.sockets.length ? `<div class="req">Sockets de runa: ${it.sockets.length}</div>` : "";
+  const mcount = modCountText(listingMods(it));
   const parts = [
     props,
     reqs ? `<div class="req">Requer: ${reqs}</div>` : "",
     socks,
     modsHtml,
+    mcount ? `<div class="modcount">${esc(mcount)}</div>` : "",
   ].filter(Boolean);
   const p = entry.listing?.price;
   const seller = entry.listing?.account?.name ? `${esc(entry.listing.account.name)}${p ? ` · ${esc(p.amount)} ${esc(CUR[p.currency] || p.currency)}` : ""}` : "";

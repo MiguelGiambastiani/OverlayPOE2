@@ -314,7 +314,22 @@ export function matchProps(props, index) {
 }
 
 /** Item de tipo desconhecido na lista de bases: tenta pesquisar pela categoria da classe do item. */
+const CLASS_CATEGORY = {
+  bows: "weapon.bow", crossbows: "weapon.crossbow", staves: "weapon.staff", quarterstaves: "weapon.warstaff",
+  wands: "weapon.wand", sceptres: "weapon.sceptre", spears: "weapon.spear", flails: "weapon.flail",
+  talismans: "weapon.talisman", daggers: "weapon.dagger", "one hand maces": "weapon.onemace", "two hand maces": "weapon.twomace",
+  "body armours": "armour.chest", helmets: "armour.helmet", gloves: "armour.gloves", boots: "armour.boots",
+  shields: "armour.shield", foci: "armour.focus", bucklers: "armour.buckler", quivers: "armour.quiver",
+  rings: "accessory.ring", amulets: "accessory.amulet", belts: "accessory.belt",
+};
+
 export function resolveBase(item, knownBases, index) {
+  const resolved = resolveBase0(item, knownBases, index);
+  const anyCategory = CLASS_CATEGORY[String(item.itemClass || "").toLowerCase()] || null;
+  return anyCategory && !resolved.category ? { ...resolved, anyCategory } : resolved;
+}
+
+function resolveBase0(item, knownBases, index) {
   if (item.rarity === "Unique") return item;
   if (knownBases.has(item.baseTypeRaw)) return { ...item, baseType: item.baseTypeRaw };
   if (knownBases.has(item.baseType)) return item;

@@ -13,6 +13,11 @@ export function buildQuery(item, mods, opts = {}, props = []) {
   }
 
   const f = {};
+  // Base desmarcada: pesquisa todas as armas/peças da mesma categoria (ex.: qualquer cajado).
+  if (opts.anyBase && item.anyCategory && item.rarity !== "Unique") {
+    delete query.type;
+    f.type_filters = { filters: { category: { option: item.anyCategory } } };
+  }
   // Waystone: "Waystone (Tier 15)" é uma base por tier; pesquisamos pela categoria e deixamos o filtro de tier decidir.
   const tierProp = props.find((p) => p.filterId === "map_tier" && p.exact);
   const isWaystone = /^Waystone\b/i.test(item.baseTypeRaw || item.baseType || "");

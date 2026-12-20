@@ -336,3 +336,26 @@ test("accountName lê o nome do perfil e cai para a página da conta", async () 
   store.clear();
   assert.equal(await createTradeClient(async () => ok({}), storage).accountName(), null);
 });
+
+import { modCountText } from "../src/lib/format.js";
+test("contagem de modificadores só conta afixos e mostra prefixos/sufixos", () => {
+  assert.equal(modCountText([{ kind: "explicit", affix: "P" }, { kind: "fractured", affix: "S" }, { kind: "rune" }, { kind: "implicit" }]), "2 modificadores · 1 prefixo · 1 sufixo");
+  assert.equal(modCountText([{ kind: "explicit", affix: null }]), "1 modificador");
+  assert.equal(modCountText([{ kind: "implicit" }]), "");
+});
+
+test("base desmarcada pesquisa a categoria inteira", () => {
+  const it = { rarity: "Rare", ilvl: 81, baseType: "Rending Staff", anyCategory: "weapon.staff" };
+  assert.equal(buildQuery(it, [], {}).query.type, "Rending Staff");
+  const q = buildQuery(it, [], { anyBase: true }).query;
+  assert.equal(q.type, undefined);
+  assert.equal(q.filters.type_filters.filters.category.option, "weapon.staff");
+  assert.equal(q.filters.type_filters.filters.rarity.option, "nonunique");
+});
+
+test("resolveBase guarda a categoria da classe do item", () => {
+  const it = parseItem(`Item Class: Staves\nRarity: Rare\nGlyph Gnarl\nRending Staff\n--------\nItem Level: 81\n--------\n+5 to Level of all Chaos Spell Skills\n`);
+  const r = resolveBase(it, new Set(["Rending Staff"]), { byLabel: new Map(), categories: new Map() });
+  assert.equal(r.anyCategory, "weapon.staff");
+  assert.equal(r.baseType, "Rending Staff");
+});
