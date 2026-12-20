@@ -1,5 +1,5 @@
 import { parseItem, buildStatIndex, matchMods, findBaseType, cleanMarkup, buildFilterIndex, matchProps, resolveBase } from "./lib/parser.js";
-import { buildQuery, shouldAutoSearch } from "./lib/query.js";
+import { buildQuery, shouldAutoSearch, applyQuickSearch } from "./lib/query.js";
 import { createTradeClient, baseTypesFrom, defaultLeague } from "./lib/trade.js";
 import { modText, timeAgo, listingMods, listingFlags, modCountText } from "./lib/format.js";
 import { OPTIONS, getSetting, setSetting, fillSelect, fillLeagueSelect } from "./lib/settings.js";
@@ -101,6 +101,8 @@ async function runPriceCheck() {
     setStatus(`Não consegui carregar os dados do trade: ${e.message}`);
   }
   state.item = item;
+  const quick = !shouldAutoSearch(item);
+  if (quick) applyQuickSearch(item, state.mods, state.props); // pesquisa rápida: já marca o que importa
   state.ids = []; state.listings = [];
   el.results.hidden = true;
   renderCard();
@@ -108,9 +110,9 @@ async function runPriceCheck() {
 
   await showOverlay();
 
-  autoSearching = shouldAutoSearch(item);
-  if (autoSearching) runSearch();
-  else setStatus("Marque os mods que importam e clique em Pesquisar.");
+  autoSearching = !quick;
+  lastSearch = 0;
+  runSearch();
 }
 
 /* ---------- cartão do item ---------- */

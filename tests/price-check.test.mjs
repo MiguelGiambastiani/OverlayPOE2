@@ -359,3 +359,15 @@ test("resolveBase guarda a categoria da classe do item", () => {
   assert.equal(r.anyCategory, "weapon.staff");
   assert.equal(r.baseType, "Rending Staff");
 });
+
+import { applyQuickSearch } from "../src/lib/query.js";
+test("pesquisa rápida: marca mods de afixo; waystone marca status menos Revives", () => {
+  const mods = [{ kind: "explicit", statId: "a" }, { kind: "desecrated", statId: "b" }, { kind: "rune", statId: "c" }, { kind: "implicit", statId: "d" }, { kind: "explicit", statId: null }];
+  applyQuickSearch({ baseType: "Rending Staff" }, mods, []);
+  assert.deepEqual(mods.map((m) => !!m.enabled), [true, true, false, false, false]);
+  const props = [{ label: "Waystone Tier", filterId: "map_tier" }, { label: "Revives Available", filterId: "map_revives" }, { label: "Pack Size", filterId: "map_packsize" }, { label: "Algo", filterId: null }];
+  const wm = [{ kind: "explicit", statId: "a" }];
+  applyQuickSearch({ baseTypeRaw: "Waystone (Tier 15)" }, wm, props);
+  assert.deepEqual(props.map((p) => !!p.enabled), [true, false, true, false]);
+  assert.equal(!!wm[0].enabled, false);
+});

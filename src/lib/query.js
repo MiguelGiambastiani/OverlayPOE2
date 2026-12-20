@@ -77,3 +77,18 @@ export function priceText(listing) {
   if (!p) return "sem preço";
   return `${p.amount} ${SHORT[p.currency] || p.currency}`;
 }
+
+const QUICK_KINDS = new Set(["explicit", "desecrated", "fractured", "crafted"]);
+
+/**
+ * Seleção da pesquisa rápida (atalho): marca todos os modificadores de afixo do item
+ * (waystone: marca os status em vez dos mods, menos "Revives Available").
+ */
+export function applyQuickSearch(item, mods, props) {
+  const waystone = /^Waystone\b/i.test(item.baseTypeRaw || item.baseType || "");
+  if (waystone) {
+    for (const p of props) if (p.filterId && !/^revives/i.test(p.label)) p.enabled = true;
+    return;
+  }
+  for (const m of mods) if (m.statId && QUICK_KINDS.has(m.kind)) m.enabled = true;
+}
