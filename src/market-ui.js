@@ -38,6 +38,19 @@ export function initMarket({ fetchFn, $ }) {
     refs = { chaos: val("chaos"), exalted: val("exalted"), icons: ov.icons || {} };
     return refs;
   };
+  async function showRate() {
+    try {
+      refs = null;
+      const r = await getRefs();
+      if (!(r.exalted > 0)) return;
+      const ic = (k) => (r.icons[k] ? `<img src="${esc(r.icons[k])}" alt="" />` : "");
+      $("rate").innerHTML = `1 ${ic("divine")} <span class="eq">↔</span> ${esc(formatNum(1 / r.exalted))} ${ic("exalted")}`;
+      $("rate").title = "Valor do Divine em Exalted (poe.ninja)";
+      $("rate").hidden = false;
+    } catch {}
+  }
+  setTimeout(showRate, 1500);
+  setInterval(showRate, 15 * 60 * 1000 + 5000);
   const getLeague = () => (leagueP ||= client.league(getSetting("league")).catch((e) => { leagueP = null; throw e; }));
 
   const typesBox = $("mk-types");

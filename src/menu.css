@@ -76,3 +76,7 @@ table.mk { width: 100%; border-collapse: collapse; margin-top: 8px; table-layout
 .mini .mrow .mp { margin-left: 0; }
 .sub .ico img { width: 20px; height: 20px; object-fit: contain; vertical-align: middle; }
 .sub .ico { display: inline-grid; place-items: center; width: 22px; }
+.rate { margin-left: auto; margin-right: 10px; display: inline-flex; align-items: center; gap: 5px; color: var(--text); font-size: 12px; font-weight: 600; }
+.rate img { width: 18px; height: 18px; object-fit: contain; }
+.rate .eq { color: var(--muted); }
+.rate[hidden] { display: none; }
