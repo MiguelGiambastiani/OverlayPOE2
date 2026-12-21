@@ -46,11 +46,23 @@ export function normalizeSpark(sp) {
   return { points: pts, change };
 }
 
+/** "greater-jewellers-orb" -> "Greater Jewellers Orb" (quando a API não traz o nome). */
+export function prettify(id) {
+  return String(id).replace(/[-_]+/g, " ").replace(/\b[a-z]/g, (c) => c.toUpperCase());
+}
+
+/** Volume em unidades negociadas: o valor total (na moeda base) dividido pelo preço. */
+function units(l) {
+  const total = Number(l.volumePrimaryValue ?? l.volume ?? 0);
+  const price = Number(l.primaryValue ?? l.value ?? 0);
+  return price > 0 ? total / price : total;
+}
+
 /** Resposta do exchange overview -> { primary, primaryIcon, rows[] }. Tolerante a variações de formato. */
 export function parseOverview(json) {
   const core = json?.core || {};
   const items = new Map();
-  for (const it of core.items || []) if (it && it.id !== undefined) items.set(String(it.id), it);
+  for (const it of [...(core.items || []), ...(Array.isArray(json?.items) ? json.items : [])]) if (it && it.id !== undefined) items.set(String(it.id), it);
   const primaryId = core.primary !== undefined ? String(core.primary) : "";
   const primary = items.get(primaryId) || {};
   const rows = [];
@@ -61,15 +73,17 @@ export function parseOverview(json) {
     const spark = normalizeSpark(l.sparkline ?? l.sparkLine);
     rows.push({
       id,
-      name: it.name || l.name || id,
+      name: it.name || l.name || prettify(id),
       icon: iconUrl(it.image || it.icon || l.icon),
       price: Number(l.primaryValue ?? l.value ?? 0),
-      volume: Number(l.volumePrimaryValue ?? l.volume ?? 0),
+      volume: units(l),
       change: spark.change,
       spark: spark.points,
     });
   }
-  return { primary: primary.name || primaryId, primaryIcon: iconUrl(primary.image || primary.icon), rows };
+  const icons = {};
+  for (const [k, it] of items) icons[k] = iconUrl(it.image || it.icon);
+  return { primary: primary.name || primaryId, primaryIcon: iconUrl(primary.image || primary.icon), rows, icons };
 }
 
 export function formatNum(n) {
@@ -135,7 +149,7 @@ export function createMarketClient(fetchFn, storage) {
     async overview(league, type) {
       const url = `${BASE}/exchange/current/overview?league=${encodeURIComponent(league)}&type=${encodeURIComponent(type)}`;
       const { data, t } = await get(url, `market:${league}:${type}`, OVERVIEW_TTL);
-      try { storage.setItem("market:sample", JSON.stringify({ type, lines: (data.lines || []).slice(0, 2), core: { primary: data.core?.primary, items: (data.core?.items || []).slice(0, 2) } })); } catch {}
+      try { storage.setItem("market:sample", JSON.stringify({ type, lines: (data.lines || []).slice(0, 2), keys: Object.keys(data), core: { primary: data.core?.primary, keys: Object.keys(data.core || {}), items: (data.core?.items || []).slice(0, 2) }, items: Array.isArray(data.items) ? data.items.slice(0, 2) : undefined })); } catch {}
       return { ...parseOverview(data), updated: t };
     },
   };

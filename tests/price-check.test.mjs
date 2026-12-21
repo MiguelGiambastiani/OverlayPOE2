@@ -436,3 +436,15 @@ test("market: pickLeague e sortRows", () => {
   assert.equal(pickLeague([{ id: "Fate" }, { id: "Standard" }], "Outra"), "Fate");
   assert.deepEqual(sortRows([{ name: "a", price: 1 }, { name: "b", price: 5 }], "price", -1).map((x) => x.name), ["b", "a"]);
 });
+
+test("market: nome pelo id, ícones do core e volume em unidades", () => {
+  const r = parseOverview({
+    core: { primary: "divine", items: [{ id: "divine", name: "Divine Orb", image: "https://x/d.webp" }] },
+    items: [{ id: "mirror", name: "Mirror of Kalandra", image: "https://x/m.webp" }],
+    lines: [{ id: "mirror", primaryValue: 100, volumePrimaryValue: 1000 }, { id: "greater-jewellers-orb", primaryValue: 0.5, volumePrimaryValue: 10 }],
+  });
+  assert.equal(r.rows[0].name, "Mirror of Kalandra");
+  assert.equal(r.rows[0].volume, 10);
+  assert.equal(r.rows[1].name, "Greater Jewellers Orb");
+  assert.equal(r.icons.divine, "https://x/d.webp");
+});

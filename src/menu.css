@@ -66,3 +66,11 @@ table.mk { width: 100%; border-collapse: collapse; margin-top: 8px; table-layout
 .mk .star:hover { color: var(--text); border-color: var(--gold); }
 .mk .star.on { color: var(--gold); }
 .mk .empty { padding: 20px; text-align: center; color: var(--muted); }
+.mk .pr2 { display: inline-flex; flex-direction: column; gap: 1px; line-height: 1.25; }
+.mk .pr2 .pr { font-size: 12px; }
+.mini .mrow .mp { margin-left: auto; }
+.mini .mrow .pr { font-size: 11.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 3px; }
+.mini .mrow .pr img { width: 14px; height: 14px; }
+.mini .mrow .pr2 { display: inline-flex; gap: 8px; }
+.mini .mrow .nm { flex: 1 1 auto; }
+.mini .mrow .mp { margin-left: 0; }

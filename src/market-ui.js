@@ -30,6 +30,14 @@ export function initMarket({ fetchFn, $ }) {
   let primaryNow = {};
   let sort = { key: "price", dir: -1 };
   const favKey = (type, id) => `${type}|${id}`;
+  let refs = null; // preço do chaos e do exalted em divine + ícones
+  const getRefs = async () => {
+    if (refs) return refs;
+    const ov = await client.overview(await getLeague(), "Currency");
+    const val = (id) => ov.rows.find((r) => r.id === id)?.price || 0;
+    refs = { chaos: val("chaos"), exalted: val("exalted"), icons: ov.icons || {} };
+    return refs;
+  };
   const getLeague = () => (leagueP ||= client.league(getSetting("league")).catch((e) => { leagueP = null; throw e; }));
 
   const typesBox = $("mk-types");
@@ -44,14 +52,22 @@ export function initMarket({ fetchFn, $ }) {
     return new Date(t).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
   }
 
+  const img = (src) => (src ? `<img src="${esc(src)}" alt="" />` : "");
+  /** Preço em divine; se for menos de 1 divine, mostra em chaos e em exalted. */
+  function priceHtml(r) {
+    const pIcon = img(primaryNow.icon);
+    if (r.price >= 1 || !refs || !(refs.chaos > 0) || !(refs.exalted > 0)) return `<span class="pr">${esc(formatPrice(r.price).text)}${pIcon}</span>`;
+    const c = formatPrice(r.price / refs.chaos).text, e = formatPrice(r.price / refs.exalted).text;
+    return `<span class="pr2"><span class="pr">${esc(c)}${img(refs.icons.chaos)}</span><span class="pr">${esc(e)}${img(refs.icons.exalted)}</span></span>`;
+  }
+
   function rowHtml(r, type) {
     const on = favs.has(favKey(type, r.id));
-    const pIcon = primaryNow.icon ? `<img src="${esc(primaryNow.icon)}" alt="" />` : "";
     const ch = r.change;
     const cls = ch == null ? "muted" : ch >= 0 ? "up" : "down";
     return `<tr class="r" data-id="${esc(r.id)}" data-type="${esc(r.type || type)}">
       <td class="c-item"><div class="it">${r.icon ? `<img src="${esc(r.icon)}" alt="" loading="lazy" />` : ""}<span title="${esc(r.name)}">${esc(r.name)}</span></div></td>
-      <td class="c-price"><span class="pr">${esc(formatPrice(r.price).text)}${pIcon}</span></td>
+      <td class="c-price">${priceHtml(r)}</td>
       <td class="c-vol">${esc(formatNum(r.volume))}</td>
       <td class="c-his">${sparkSvg(r.spark, ch)}<span class="${cls}">${esc(formatChange(ch))}</span></td>
       <td class="c-act"><button class="star${on ? " on" : ""}" title="Favoritar">${on ? "★" : "☆"}</button></td></tr>`;
@@ -71,7 +87,7 @@ export function initMarket({ fetchFn, $ }) {
   async function load(type) {
     $("mk-table").innerHTML = `<p class="muted" style="padding:14px">Carregando…</p>`;
     const league = await getLeague();
-    const ov = await client.overview(league, type);
+    const [ov] = await Promise.all([client.overview(league, type), getRefs().catch(() => null)]);
     return { league, ov };
   }
 
@@ -98,6 +114,7 @@ export function initMarket({ fetchFn, $ }) {
         return;
       }
       const league = await getLeague();
+      await getRefs().catch(() => null);
       const all = [];
       for (const t of wanted) {
         const ov = await client.overview(league, t);
@@ -133,11 +150,12 @@ export function initMarket({ fetchFn, $ }) {
   });
 
   /* início: mais subiram / caíram (Currency) */
-  const mini = (r) => `<div class="mrow">${r.icon ? `<img src="${esc(r.icon)}" alt="" />` : ""}<span class="nm" title="${esc(r.name)}">${esc(r.name)}</span><span class="${r.change >= 0 ? "up" : "down"}">${esc(formatChange(r.change))}</span></div>`;
+  const mini = (r) => `<div class="mrow">${r.icon ? `<img src="${esc(r.icon)}" alt="" />` : ""}<span class="nm" title="${esc(r.name)}">${esc(r.name)}</span><span class="mp">${priceHtml(r)}</span><span class="${r.change >= 0 ? "up" : "down"}">${esc(formatChange(r.change))}</span></div>`;
   async function home() {
     try {
       const league = await getLeague();
-      const ov = await client.overview(league, "Currency");
+      const [ov] = await Promise.all([client.overview(league, "Currency"), getRefs().catch(() => null)]);
+      primaryNow = { icon: ov.primaryIcon };
       const mv = ov.rows.filter((r) => r.change != null && r.volume > 0);
       const sorted = sortRows(mv, "change", -1);
       $("home-up").innerHTML = sorted.slice(0, 5).map(mini).join("") || `<p class="muted">Sem dados.</p>`;
