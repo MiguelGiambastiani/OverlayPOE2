@@ -187,21 +187,43 @@ export function initMarket({ fetchFn, $ }) {
   });
 
   /* início: mais subiram / caíram (Currency) */
-  const mini = (r) => `<div class="mrow">${r.icon ? `<img src="${esc(r.icon)}" alt="" />` : ""}<span class="nm" title="${esc(r.name)}">${esc(r.name)}</span><span class="mp">${priceHtml(r)}</span><span class="${r.change >= 0 ? "up" : "down"}">${esc(formatChange(r.change))}</span></div>`;
+  const mini = (r, price) => `<div class="mrow">${r.icon ? `<img src="${esc(r.icon)}" alt="" />` : ""}<span class="nm" title="${esc(r.name)}">${esc(r.name)}</span><span class="mp">${price}</span><span class="${r.change >= 0 ? "up" : "down"}">${esc(formatChange(r.change))}</span></div>`;
+  const MOVER_TYPES = ["Currency", "Ritual", "Fragments", "Abyss", "Delirium", "Breach", "Expedition", "Essences"];
   async function home() {
+    const league = await getLeague().catch(() => null);
+    if (!league) {
+      $("home-up").innerHTML = $("home-down").innerHTML = `<p class="muted">Sem conexão com o poe.ninja.</p>`;
+      return;
+    }
+    await getRefs().catch(() => null);
+    // favoritos com preço
     try {
-      const league = await getLeague();
-      const [ov] = await Promise.all([client.overview(league, "Currency"), getRefs().catch(() => null)]);
-      primaryNow = { icon: ov.primaryIcon };
-      const mv = ov.rows.filter((r) => r.change != null && r.volume > 0);
-      const sorted = sortRows(mv, "change", -1);
-      $("home-up").innerHTML = sorted.slice(0, 5).map(mini).join("") || `<p class="muted">Sem dados.</p>`;
-      $("home-down").innerHTML = sorted.slice(-5).reverse().map(mini).join("") || `<p class="muted">Sem dados.</p>`;
+      const byType = new Map();
+      for (const k of favs) { const [t, id] = k.split("|"); (byType.get(t) || byType.set(t, []).get(t)).push(id); }
+      const out = [];
+      for (const [t, ids] of byType) {
+        const ov = await client.overview(league, t);
+        primaryNow = { icon: ov.primaryIcon };
+        for (const r of ov.rows) if (ids.includes(r.id)) out.push({ ...r, icon: r.icon, _p: priceHtml(r) });
+      }
+      $("home-favs").innerHTML = out.length ? out.slice(0, 8).map((r) => mini(r, r._p)).join("") : `<p class="muted">Marque itens na página Market Prices.</p>`;
+    } catch {}
+    // só itens que valem divines (>= 1 div) e com negociação relevante
+    try {
+      const all = [];
+      for (const t of MOVER_TYPES) {
+        const ov = await client.overview(league, t).catch(() => null);
+        if (!ov) continue;
+        primaryNow = { icon: ov.primaryIcon };
+        for (const r of ov.rows) if (r.price >= 1 && r.change != null && r.volume >= 10) all.push({ ...r, _p: priceHtml(r) });
+      }
+      const sorted = sortRows(all, "change", -1);
+      const empty = `<p class="muted">Sem dados.</p>`;
+      $("home-up").innerHTML = sorted.filter((r) => r.change > 0).slice(0, 5).map((r) => mini(r, r._p)).join("") || empty;
+      $("home-down").innerHTML = sorted.filter((r) => r.change < 0).slice(-5).reverse().map((r) => mini(r, r._p)).join("") || empty;
     } catch (e) {
       $("home-up").innerHTML = $("home-down").innerHTML = `<p class="muted">${esc(e.message || e)}</p>`;
     }
-    const favRows = [...favs].slice(0, 5).map((k) => k.split("|")[1]);
-    if (favRows.length) $("home-favs").innerHTML = favRows.map((id) => `<div class="mrow"><span class="nm">${esc(id)}</span></div>`).join("");
   }
 
   return { show, home, current: () => current };

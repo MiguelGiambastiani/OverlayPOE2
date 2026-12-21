@@ -80,3 +80,5 @@ table.mk { width: 100%; border-collapse: collapse; margin-top: 8px; table-layout
 .rate img { width: 18px; height: 18px; object-fit: contain; }
 .rate .eq { color: var(--muted); }
 .rate[hidden] { display: none; }
+.mini .mrow .pr { white-space: nowrap; }
+.mini .mrow > span:last-child { min-width: 54px; text-align: right; }
