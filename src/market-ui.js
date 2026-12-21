@@ -41,7 +41,28 @@ export function initMarket({ fetchFn, $ }) {
   const getLeague = () => (leagueP ||= client.league(getSetting("league")).catch((e) => { leagueP = null; throw e; }));
 
   const typesBox = $("mk-types");
-  typesBox.innerHTML = MARKET_TYPES.map(([id, label]) => `<button class="sub" data-mk="${id}"><span class="ico">◆</span>${esc(label)}</button>`).join("");
+  const catIcon = (id) => { try { return localStorage.getItem(`market:cat:${id}`) || ""; } catch { return ""; } };
+  const icoHtml = (id) => (catIcon(id) ? `<img src="${esc(catIcon(id))}" alt="" />` : "◆");
+  const paintIcons = () => typesBox.querySelectorAll(".sub").forEach((b) => (b.querySelector(".ico").innerHTML = icoHtml(b.dataset.mk)));
+  typesBox.innerHTML = MARKET_TYPES.map(([id, label]) => `<button class="sub" data-mk="${id}"><span class="ico"></span>${esc(label)}</button>`).join("");
+  paintIcons();
+  // guarda o ícone do item mais negociado de cada categoria (uma vez só)
+  function rememberIcon(type, rows) {
+    if (catIcon(type)) return;
+    const best = [...rows].filter((r) => r.icon).sort((a, b) => b.volume * b.price - a.volume * a.price)[0];
+    if (best) { try { localStorage.setItem(`market:cat:${type}`, best.icon); } catch {} paintIcons(); }
+  }
+  let filling = false;
+  async function fillIcons() {
+    if (filling) return;
+    filling = true;
+    const league = await getLeague().catch(() => null);
+    for (const [id] of MARKET_TYPES) {
+      if (!league || catIcon(id)) continue;
+      try { rememberIcon(id, (await client.overview(league, id)).rows); } catch {}
+      await new Promise((r) => setTimeout(r, 2500));
+    }
+  }
   const subs = () => document.querySelectorAll("#subnav .sub");
 
   function setActive() {
@@ -53,12 +74,13 @@ export function initMarket({ fetchFn, $ }) {
   }
 
   const img = (src) => (src ? `<img src="${esc(src)}" alt="" />` : "");
-  /** Preço em divine; se for menos de 1 divine, mostra em chaos e em exalted. */
+  /** Divine a partir de 2 divine; abaixo disso chaos; abaixo de 2 chaos, exalted. */
   function priceHtml(r) {
-    const pIcon = img(primaryNow.icon);
-    if (r.price >= 1 || !refs || !(refs.chaos > 0) || !(refs.exalted > 0)) return `<span class="pr">${esc(formatPrice(r.price).text)}${pIcon}</span>`;
-    const c = formatPrice(r.price / refs.chaos).text, e = formatPrice(r.price / refs.exalted).text;
-    return `<span class="pr2"><span class="pr">${esc(c)}${img(refs.icons.chaos)}</span><span class="pr">${esc(e)}${img(refs.icons.exalted)}</span></span>`;
+    const one = (text, icon) => `<span class="pr">${esc(text)}${img(icon)}</span>`;
+    if (!refs || !(refs.chaos > 0) || !(refs.exalted > 0) || r.price >= 2) return one(formatPrice(r.price).text, primaryNow.icon);
+    const c = r.price / refs.chaos;
+    if (c >= 2) return one(formatPrice(c).text, refs.icons.chaos);
+    return one(formatPrice(r.price / refs.exalted).text, refs.icons.exalted);
   }
 
   function rowHtml(r, type) {
@@ -102,6 +124,8 @@ export function initMarket({ fetchFn, $ }) {
       if (!isFav) {
         const { league, ov } = await load(type);
         rowsNow = ov.rows;
+        rememberIcon(type, ov.rows);
+        fillIcons();
         primaryNow = { icon: ov.primaryIcon };
         $("mk-sub").textContent = `7d · ${league} · atualizado ${timeText(ov.updated)}`;
         renderTable();

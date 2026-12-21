@@ -74,3 +74,5 @@ table.mk { width: 100%; border-collapse: collapse; margin-top: 8px; table-layout
 .mini .mrow .pr2 { display: inline-flex; gap: 8px; }
 .mini .mrow .nm { flex: 1 1 auto; }
 .mini .mrow .mp { margin-left: 0; }
+.sub .ico img { width: 20px; height: 20px; object-fit: contain; vertical-align: middle; }
+.sub .ico { display: inline-grid; place-items: center; width: 22px; }
