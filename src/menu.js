@@ -50,6 +50,7 @@ $("install-update").addEventListener("click", async () => {
   }
 });
 $("hide").addEventListener("click", () => win.hide());
+$("minimize").addEventListener("click", () => win.minimize());
 
 /* ---------- atalhos ---------- */
 const keyBtn = { hotkeyPrice: $("k-price"), hotkeyMenu: $("k-menu") };

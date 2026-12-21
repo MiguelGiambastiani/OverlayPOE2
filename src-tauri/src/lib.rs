@@ -177,7 +177,12 @@ fn restore_game_focus(app: AppHandle) {
 
 fn toggle_window(app: &AppHandle, label: &str) {
     if let Some(win) = app.get_webview_window(label) {
-        if win.is_visible().unwrap_or(false) {
+        if win.is_minimized().unwrap_or(false) {
+            // minimizado: o atalho traz de volta
+            let _ = win.unminimize();
+            let _ = win.show();
+            let _ = win.set_focus();
+        } else if win.is_visible().unwrap_or(false) {
             let _ = win.hide();
         } else {
             let _ = win.show();
