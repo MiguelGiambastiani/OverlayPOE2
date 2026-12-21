@@ -94,5 +94,11 @@ export function applyQuickSearch(item, mods, props) {
     for (const p of props) if (p.filterId && !/^revives/i.test(p.label)) p.enabled = true;
     return;
   }
-  for (const m of mods) if (m.statId && QUICK_KINDS.has(m.kind)) m.enabled = true;
+  const tablet = /tablet/i.test(item.itemClass || "");
+  for (const m of mods) {
+    if (!m.statId) continue;
+    if (QUICK_KINDS.has(m.kind)) m.enabled = true;
+    // tablet: o tipo (implícito "Adds … to a Map") entra na busca; usos restantes só se você marcar
+    else if (tablet && m.kind === "implicit" && !m.presetId) m.enabled = true;
+  }
 }

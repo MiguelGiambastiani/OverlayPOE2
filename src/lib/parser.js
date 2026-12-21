@@ -1,5 +1,8 @@
 // Lê o texto copiado de um item do PoE2 (Ctrl+C) e o transforma em dados.
 
+import { STAT_ALIASES } from "./stat-aliases.js";
+
+const USES_PSEUDO = "pseudo.pseudo_number_of_uses_remaining";
 const TAG_RE = /\s*\((implicit|enchant|rune|crafted|fractured|desecrated)\)\s*$/i;
 const SKIP_RE = /^(Corrupted|Unidentified|Mirrored|Split|Note:|Requires|Sockets:|Quality|Place into|Right click|Shift click)/i;
 
@@ -163,6 +166,23 @@ export function parseItem(raw) {
     }
   }
 
+  // Tablet: "Adds X to a Map" + "N uses remaining" -> o implícito do tipo de tablet e os usos restantes (pesquisável)
+  for (let i = 0; i < mods.length; i++) {
+    const m = mods[i];
+    const next = mods[i + 1];
+    if (/^(Adds .* to a Map|Empowers the Map Boss of a Map)$/i.test(m.text) && next && /^\d+ uses? remaining$/i.test(next.text)) {
+      m.kind = "implicit";
+      m.key = statKey(`${m.text} # uses remaining`);
+    }
+    if (/^\d+ uses? remaining$/i.test(m.text)) {
+      m.kind = "implicit";
+      m.presetId = USES_PSEUDO;
+      m.value = Number(m.text.match(/\d+/)[0]);
+      m.hasNumber = true;
+      m.range = null;
+    }
+  }
+
   const corrupted = /^Corrupted$/m.test(text);
   const mirrored = /^Mirrored$/m.test(text);
   const advanced = /^\{.*\}$/m.test(text); // cópia avançada traz tier de cada mod
@@ -207,7 +227,9 @@ export function matchMods(mods, index) {
     let statId = null;
     let normalId = null;
     const special = SPECIAL_TYPES[mod.kind];
-    if (special) {
+    if (mod.presetId) {
+      statId = mod.presetId;
+    } else if (special) {
       statId = index.get(special)?.get(mod.key) ?? null;
       normalId = index.get("explicit")?.get(mod.key) ?? null;
       if (!statId) {
@@ -224,6 +246,11 @@ export function matchMods(mods, index) {
           break;
         }
       }
+    }
+    // textos alternativos de mapa/tablet que o trade escreve diferente
+    if (!statId) {
+      const al = (t) => STAT_ALIASES[t]?.[mod.key];
+      statId = (mod.kind === "implicit" ? al("implicit") || al("explicit") : al("explicit") || al("implicit")) || null;
     }
     if (!statId && !mod.hasNumber && mod.kind === "explicit") continue; // texto de ambientação
     out.push({

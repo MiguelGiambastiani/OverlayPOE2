@@ -448,3 +448,24 @@ test("market: nome pelo id, ícones do core e volume em unidades", () => {
   assert.equal(r.rows[1].name, "Greater Jewellers Orb");
   assert.equal(r.icons.divine, "https://x/d.webp");
 });
+
+test("tablet: implícito do tipo, usos restantes e texto alternativo de mod de mapa", () => {
+  const it = parseItem(`Item Class: Tablet
+Rarity: Rare
+Doom Tablet
+Delirium Precursor Tablet
+--------
+Item Level: 79
+--------
+Adds a Mirror of Delirium to a Map
+6 uses remaining
+--------
+{ Prefix Modifier "A" (Tier: 1) }
+Map contains 3(2-3) additional Rare Chests
+`);
+  const mods = matchMods(it.mods, buildStatIndex({ result: [] }));
+  assert.equal(mods[0].statId, "implicit.stat_3879011313");
+  assert.equal(mods[1].statId, "pseudo.pseudo_number_of_uses_remaining");
+  assert.equal(mods[1].min, 6);
+  assert.equal(mods[2].statId, "explicit.stat_231864447");
+});
