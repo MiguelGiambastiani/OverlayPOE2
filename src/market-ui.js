@@ -21,8 +21,28 @@ function sparkSvg(points, change) {
   return `<svg class="spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><path d="${d}" fill="none" stroke="${color}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 }
 
+// Itens que o poe.ninja classifica numa categoria, mas que dropam em outra (regex no id/nome -> categoria certa).
+const OVERRIDES = [
+  { re: /raven-?\s?touched/i, from: "SoulCores", to: "Delirium" },
+];
+const moved = (r) => OVERRIDES.find((o) => o.re.test(r.id) || o.re.test(r.name));
+
 export function initMarket({ fetchFn, $ }) {
-  const client = createMarketClient(fetchFn, localStorage);
+  const raw = createMarketClient(fetchFn, localStorage);
+  const client = {
+    league: (w) => raw.league(w),
+    /** Linhas da categoria já com as correções de OVERRIDES. */
+    async overview(league, type) {
+      const ov = await raw.overview(league, type);
+      let rows = ov.rows.filter((r) => { const o = moved(r); return !(o && o.from === type); });
+      for (const o of OVERRIDES) {
+        if (o.to !== type) continue;
+        const other = await raw.overview(league, o.from).catch(() => null);
+        if (other) rows = rows.concat(other.rows.filter((r) => moved(r) === o));
+      }
+      return { ...ov, rows };
+    },
+  };
   const favs = loadFavs();
   let leagueP = null;
   let current = "Currency";
