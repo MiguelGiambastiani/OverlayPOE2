@@ -21,11 +21,14 @@ function sparkSvg(points, change) {
   return `<svg class="spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><path d="${d}" fill="none" stroke="${color}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 }
 
-// Itens que o poe.ninja classifica numa categoria, mas que dropam em outra (regex no id/nome -> categoria certa).
+// Itens que o poe.ninja classifica numa categoria, mas que o PoE Overlay II (e o jogo) põem em outra.
+// re = nome/id do item, from = categorias do poe.ninja onde ele pode estar, to = categoria certa.
 const OVERRIDES = [
-  { re: /raven-?\s?touched/i, from: "SoulCores", to: "Delirium" },
+  { re: /omen[\s-]of[\s-](light|abyssal[\s-]echoes|sinistral[\s-]necromancy|dextral[\s-]necromancy|putrefaction)/i, from: ["Ritual", "Fragments", "Expedition"], to: "Abyss" },
+  { re: /raven.?touched[\s-]shard|^simulacrum|raven.?s[\s-]reflection/i, from: ["SoulCores", "Fragments", "Ritual", "Expedition", "Breach"], to: "Delirium" },
+  { re: /\bsaga\b/i, from: ["Expedition", "Fragments"], to: "Verisium" },
 ];
-const moved = (r) => OVERRIDES.find((o) => o.re.test(r.id) || o.re.test(r.name));
+const moved = (r) => OVERRIDES.find((o) => o.re.test(r.name) || o.re.test(r.id));
 
 export function initMarket({ fetchFn, $ }) {
   const raw = createMarketClient(fetchFn, localStorage);
@@ -34,11 +37,14 @@ export function initMarket({ fetchFn, $ }) {
     /** Linhas da categoria já com as correções de OVERRIDES. */
     async overview(league, type) {
       const ov = await raw.overview(league, type);
-      let rows = ov.rows.filter((r) => { const o = moved(r); return !(o && o.from === type); });
+      let rows = ov.rows.filter((r) => { const o = moved(r); return !(o && o.to !== type && o.from.includes(type)); });
       for (const o of OVERRIDES) {
         if (o.to !== type) continue;
-        const other = await raw.overview(league, o.from).catch(() => null);
-        if (other) rows = rows.concat(other.rows.filter((r) => moved(r) === o));
+        for (const f of o.from) {
+          if (f === type) continue;
+          const other = await raw.overview(league, f).catch(() => null);
+          if (other) rows = rows.concat(other.rows.filter((r) => moved(r) === o));
+        }
       }
       return { ...ov, rows };
     },
