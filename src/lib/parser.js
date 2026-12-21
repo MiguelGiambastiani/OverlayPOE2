@@ -258,7 +258,8 @@ export function matchMods(mods, index) {
       statId,
       normalId,
       asNormal: false,
-      min: statId && mod.value !== null ? Math.floor(mod.value) : null,
+      // usos restantes: pesquisa tablets novos (10) por padrão; dá para editar
+      min: mod.presetId ? 10 : statId && mod.value !== null ? Math.floor(mod.value) : null,
       enabled: false,
     });
   }

@@ -466,6 +466,6 @@ Map contains 3(2-3) additional Rare Chests
   const mods = matchMods(it.mods, buildStatIndex({ result: [] }));
   assert.equal(mods[0].statId, "implicit.stat_3879011313");
   assert.equal(mods[1].statId, "pseudo.pseudo_number_of_uses_remaining");
-  assert.equal(mods[1].min, 6);
+  assert.equal(mods[1].min, 10);
   assert.equal(mods[2].statId, "explicit.stat_231864447");
 });
