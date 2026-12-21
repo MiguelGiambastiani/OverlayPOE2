@@ -146,7 +146,7 @@ export function initMarket({ fetchFn, $ }) {
     return `<tr class="r" data-id="${esc(r.id)}" data-type="${esc(r.type || type)}">
       <td class="c-item"><div class="it">${r.icon ? `<img src="${esc(r.icon)}" alt="" loading="lazy" />` : ""}<span title="${esc(r.name)}">${esc(r.name)}</span></div></td>
       <td class="c-price">${priceHtml(r)}</td>
-      <td class="c-vol">${esc(formatNum(r.volume))}</td>
+      <td class="c-vol">${esc(formatNum(refs && refs.chaos > 0 ? r.volume / refs.chaos : r.volume))}</td>
       <td class="c-his">${sparkSvg(r.spark, ch)}<span class="${cls}">${esc(formatChange(ch))}</span></td>
       <td class="c-act"><button class="star${on ? " on" : ""}" title="Favoritar">${on ? "★" : "☆"}</button></td></tr>`;
   }
