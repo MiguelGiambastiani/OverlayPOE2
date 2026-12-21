@@ -5,7 +5,7 @@ const FAV_KEY = "market:favs";
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
 function loadFavs() {
-  try { return new Set(JSON.parse(localStorage.getItem(FAV_KEY) || "[]")); } catch { return new Set(); }
+  try { return new Set(JSON.parse(localStorage.getItem(FAV_KEY) || "[]").map((k) => k.replace(/^Verisium\|/, "Expedition|"))); } catch { return new Set(); }
 }
 function saveFavs(set) {
   try { localStorage.setItem(FAV_KEY, JSON.stringify([...set])); } catch {}
@@ -32,7 +32,7 @@ const OVERRIDES = [
   { re: /sevira.?s[\s-](first|second|third)[\s-]signet/i, from: ["Fragments"], to: "Forgemarks" },
   { re: /head[\s-]of[\s-]the[\s-]king|an[\s-]audience[\s-]with[\s-]the[\s-]king|call[\s-]of[\s-]the[\s-]shadows/i, from: ["Fragments"], to: "Ritual" },
   { re: /raven.?touched[\s-]shard|^simulacrum|raven.?s[\s-]reflection/i, from: ["SoulCores", "Fragments", "Ritual", "Expedition", "Breach"], to: "Delirium" },
-  { re: /\bsaga\b/i, from: ["Ritual", "Expedition", "Fragments"], to: "Verisium" },
+  { re: /\bsaga\b/i, from: ["Ritual", "Fragments"], to: "Expedition" },
 ];
 const PREF_ICON = { Ritual: /dextral[\s-]annulment/i };
 const moved = (r) => OVERRIDES.find((o) => o.re.test(r.name) || o.re.test(r.id));
@@ -45,6 +45,11 @@ export function initMarket({ fetchFn, $ }) {
     async overview(league, type) {
       const virtual = type === "AtziriTemple";
       let ov = virtual ? null : await raw.overview(league, type);
+      if (type === "Expedition" && ov) {
+        // Verisium e Expedition são a mesma aba aqui
+        const v = await raw.overview(league, "Verisium").catch(() => null);
+        if (v) ov = { ...ov, rows: ov.rows.concat(v.rows.filter((r) => !ov.rows.some((x) => x.id === r.id))), icons: { ...v.icons, ...ov.icons } };
+      }
       let rows = (ov ? ov.rows : []).filter((r) => { const o = moved(r); return !(o && o.to !== type && o.from.includes(type)); });
       for (const o of OVERRIDES) {
         if (o.to !== type) continue;

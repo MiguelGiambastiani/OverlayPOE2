@@ -20,7 +20,6 @@ export const MARKET_TYPES = [
   ["UncutGems", "Uncut Gems"],
   ["Expedition", "Expedition"],
   ["LineageSupportGems", "Lineage Gems"],
-  ["Verisium", "Verisium"],
   ["Forgemarks", "Forgemarks"],
 ];
 
