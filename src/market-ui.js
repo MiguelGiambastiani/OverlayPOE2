@@ -23,11 +23,18 @@ function sparkSvg(points, change) {
 
 // Itens que o poe.ninja classifica numa categoria, mas que o PoE Overlay II (e o jogo) põem em outra.
 // re = nome/id do item, from = categorias do poe.ninja onde ele pode estar, to = categoria certa.
+const ALL_SRC = ["Currency", "SoulCores", "Fragments", "Ritual", "Breach", "Expedition", "Abyss", "Delirium", "Idols", "Runes"];
 const OVERRIDES = [
-  { re: /omen[\s-]of[\s-](light|abyssal[\s-]echoes|sinistral[\s-]necromancy|dextral[\s-]necromancy|putrefaction)/i, from: ["Ritual", "Fragments", "Expedition"], to: "Abyss" },
+  // Atziri's Temple (categoria que só existe no PoE Overlay II)
+  { re: /\bthesis\b|\binfuser\b|orb[\s-]of[\s-]sacrifice|orb[\s-]of[\s-]extraction|architect.?s[\s-]orb|vaal[\s-]cultivation[\s-]orb|crystallised[\s-]corruption|core[\s-]destabiliser|vaal[\s-]siphoner/i, from: ALL_SRC, to: "AtziriTemple" },
+  { re: /breachlord[\s-]sac/i, from: ["Fragments"], to: "Breach" },
+  { re: /kulemak.?s[\s-]invitation|omen[\s-]of[\s-](the[\s-]blackblooded|the[\s-]liege|the[\s-]sovereign|light|abyssal[\s-]echoes|sinistral[\s-]necromancy|dextral[\s-]necromancy|putrefaction)/i, from: ["Ritual", "Fragments", "Expedition"], to: "Abyss" },
+  { re: /sevira.?s[\s-](first|second|third)[\s-]signet/i, from: ["Fragments"], to: "Forgemarks" },
+  { re: /head[\s-]of[\s-]the[\s-]king|an[\s-]audience[\s-]with[\s-]the[\s-]king|call[\s-]of[\s-]the[\s-]shadows/i, from: ["Fragments"], to: "Ritual" },
   { re: /raven.?touched[\s-]shard|^simulacrum|raven.?s[\s-]reflection/i, from: ["SoulCores", "Fragments", "Ritual", "Expedition", "Breach"], to: "Delirium" },
-  { re: /\bsaga\b/i, from: ["Expedition", "Fragments"], to: "Verisium" },
+  { re: /\bsaga\b/i, from: ["Ritual", "Expedition", "Fragments"], to: "Verisium" },
 ];
+const PREF_ICON = { Ritual: /dextral[\s-]annulment/i };
 const moved = (r) => OVERRIDES.find((o) => o.re.test(r.name) || o.re.test(r.id));
 
 export function initMarket({ fetchFn, $ }) {
@@ -36,17 +43,21 @@ export function initMarket({ fetchFn, $ }) {
     league: (w) => raw.league(w),
     /** Linhas da categoria já com as correções de OVERRIDES. */
     async overview(league, type) {
-      const ov = await raw.overview(league, type);
-      let rows = ov.rows.filter((r) => { const o = moved(r); return !(o && o.to !== type && o.from.includes(type)); });
+      const virtual = type === "AtziriTemple";
+      let ov = virtual ? null : await raw.overview(league, type);
+      let rows = (ov ? ov.rows : []).filter((r) => { const o = moved(r); return !(o && o.to !== type && o.from.includes(type)); });
       for (const o of OVERRIDES) {
         if (o.to !== type) continue;
         for (const f of o.from) {
           if (f === type) continue;
           const other = await raw.overview(league, f).catch(() => null);
-          if (other) rows = rows.concat(other.rows.filter((r) => moved(r) === o));
+          if (other) {
+            ov ||= { ...other, rows: [] };
+            rows = rows.concat(other.rows.filter((r) => moved(r) === o));
+          }
         }
       }
-      return { ...ov, rows };
+      return { ...(ov || { primary: "", primaryIcon: "", icons: {}, updated: Date.now() }), rows };
     },
   };
   const favs = loadFavs();
@@ -80,7 +91,7 @@ export function initMarket({ fetchFn, $ }) {
   const getLeague = () => (leagueP ||= client.league(getSetting("league")).catch((e) => { leagueP = null; throw e; }));
 
   const typesBox = $("mk-types");
-  const catIcon = (id) => { try { return localStorage.getItem(`market:cat:${id}`) || ""; } catch { return ""; } };
+  const catIcon = (id) => { try { return localStorage.getItem(`market:cat2:${id}`) || ""; } catch { return ""; } };
   const icoHtml = (id) => (catIcon(id) ? `<img src="${esc(catIcon(id))}" alt="" />` : "◆");
   const paintIcons = () => typesBox.querySelectorAll(".sub").forEach((b) => (b.querySelector(".ico").innerHTML = icoHtml(b.dataset.mk)));
   typesBox.innerHTML = MARKET_TYPES.map(([id, label]) => `<button class="sub" data-mk="${id}"><span class="ico"></span>${esc(label)}</button>`).join("");
@@ -88,8 +99,9 @@ export function initMarket({ fetchFn, $ }) {
   // guarda o ícone do item mais negociado de cada categoria (uma vez só)
   function rememberIcon(type, rows) {
     if (catIcon(type)) return;
-    const best = [...rows].filter((r) => r.icon).sort((a, b) => b.volume * b.price - a.volume * a.price)[0];
-    if (best) { try { localStorage.setItem(`market:cat:${type}`, best.icon); } catch {} paintIcons(); }
+    const pref = PREF_ICON[type] && rows.find((r) => r.icon && PREF_ICON[type].test(r.name));
+    const best = pref || [...rows].filter((r) => r.icon).sort((a, b) => b.volume * b.price - a.volume * a.price)[0];
+    if (best) { try { localStorage.setItem(`market:cat2:${type}`, best.icon); } catch {} paintIcons(); }
   }
   let filling = false;
   async function fillIcons() {

@@ -11,6 +11,7 @@ export const MARKET_TYPES = [
   ["Delirium", "Delirium"],
   ["Breach", "Breach"],
   ["Abyss", "Abyss"],
+  ["AtziriTemple", "Atziri's Temple"],
   ["Ritual", "Ritual"],
   ["Fragments", "Fragments"],
   ["Runes", "Runes"],
