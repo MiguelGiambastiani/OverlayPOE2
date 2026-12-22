@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseItem, buildStatIndex, matchMods, findBaseType, cleanMarkup } from "../src/lib/parser.js";
+import { mergeSameStat, parseItem, buildStatIndex, matchMods, findBaseType, cleanMarkup } from "../src/lib/parser.js";
 import { buildQuery, shouldAutoSearch, priceText } from "../src/lib/query.js";
 import { defaultLeague } from "../src/lib/trade.js";
 
@@ -492,8 +492,12 @@ Item Level: 84
 +38(33-41) to maximum Life
 `);
   assert.equal(it.hasLocal, true);
-  const mods = matchMods(it.mods, buildStatIndex(st), { local: it.hasLocal });
+  const mods = mergeSameStat(matchMods(it.mods, buildStatIndex(st), { local: it.hasLocal }));
   assert.equal(mods[0].statId, "explicit.l");
+  const life = mods.filter((m) => m.statId === "explicit.life");
+  assert.equal(life[0].text, "+203 to maximum Life");
+  assert.equal(life[0].tierLabel, "P1+P2");
+  assert.equal(life[1].hidden, true);
   mods.forEach((m) => (m.enabled = true));
   const q = buildQuery(it, mods).query.stats[0].filters;
   assert.deepEqual(q.find((f) => f.id === "explicit.life").value, { min: 203 });

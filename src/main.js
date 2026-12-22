@@ -1,4 +1,4 @@
-import { parseItem, buildStatIndex, matchMods, findBaseType, cleanMarkup, buildFilterIndex, matchProps, resolveBase } from "./lib/parser.js";
+import { parseItem, buildStatIndex, matchMods, findBaseType, cleanMarkup, buildFilterIndex, matchProps, resolveBase, mergeSameStat } from "./lib/parser.js";
 import { buildQuery, shouldAutoSearch, applyQuickSearch } from "./lib/query.js";
 import { createTradeClient, baseTypesFrom, defaultLeague } from "./lib/trade.js";
 import { modText, timeAgo, listingMods, listingFlags, modCountText } from "./lib/format.js";
@@ -95,7 +95,7 @@ async function runPriceCheck() {
     const { statIndex, baseTypes, knownBases, filterIndex } = await loadData();
     if (item.rarity === "Magic") item = { ...item, baseType: findBaseType(item.name, baseTypes) };
     item = resolveBase(item, knownBases, filterIndex);
-    state.mods = matchMods(item.mods, statIndex, { local: item.hasLocal });
+    state.mods = mergeSameStat(matchMods(item.mods, statIndex, { local: item.hasLocal }));
     state.props = matchProps(item.props, filterIndex);
   } catch (e) {
     state.mods = [];
@@ -192,10 +192,11 @@ function renderLines() {
   if (rest.length) html += `<div class="headgrid propgrid">${rest.map((r) => propCell(r)).join("")}</div>`;
   if (rest.length && state.mods.length) html += `<div class="sep"></div>`;
   state.mods.forEach((m, i) => {
+    if (m.hidden) return;
     const g = groupOf(m.kind);
     if (prev !== null && g !== prev) html += `<div class="sep"></div>`;
     prev = g;
-    const tier = m.tier ? `<span class="tier ${m.affix || ""} t${Math.min(m.tier, 9)}" title="${esc(m.modName || "")} · tier ${m.tier}">${m.affix || ""}${m.tier}</span>` : "";
+    const tier = m.tier ? `<span class="tier ${m.affix || ""} t${Math.min(m.tier, 9)}" title="${esc(m.modName || "")} · tier ${m.tier}">${m.tierLabel || `${m.affix || ""}${m.tier}`}</span>` : "";
     let badge = "";
     if (KIND_TAG[m.kind]) {
       const tog = m.normalId ? " tog" : "";

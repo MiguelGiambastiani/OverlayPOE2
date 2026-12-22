@@ -373,3 +373,26 @@ function resolveBase0(item, knownBases, index) {
   const cat = index.categories.get(cls) || index.categories.get(cls.replace(/s$/, ""));
   return cat ? { ...item, baseType: "", category: cat } : item;
 }
+
+/**
+ * Mods do mesmo status (ex.: "+165 to maximum Life" e "+38 to maximum Life") viram uma linha só, com o total,
+ * como no trade. A segunda linha fica escondida (hidden) mas continua contando nos prefixos/sufixos.
+ */
+export function mergeSameStat(mods) {
+  const first = new Map();
+  for (const m of mods) {
+    if (!m.statId || m.hidden || m.value === null || m.min === null || m.range === undefined) continue;
+    if (m.kind === "implicit" || m.presetId) continue;
+    const k = `${m.kind}|${m.statId}`;
+    const f = first.get(k);
+    if (!f) { first.set(k, m); continue; }
+    const sum = f.value + m.value;
+    f.text = f.text.replace(/\d+(?:\.\d+)?/, String(Math.round(sum * 100) / 100));
+    f.value = sum;
+    f.min = (f.min ?? 0) + m.min;
+    f.range = f.range && m.range ? [f.range[0] + m.range[0], f.range[1] + m.range[1]] : null;
+    f.tierLabel = [f.tierLabel || `${f.affix || ""}${f.tier || ""}`, `${m.affix || ""}${m.tier || ""}`].filter((x) => x && x !== "null").join("+");
+    m.hidden = true;
+  }
+  return mods;
+}

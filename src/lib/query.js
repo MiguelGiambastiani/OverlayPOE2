@@ -55,7 +55,7 @@ export function buildQuery(item, mods, opts = {}, props = []) {
 
   // O trade compara o TOTAL do status no item: dois mods com o mesmo id (ex.: +165 e +38 de vida) viram um filtro somado.
   const byId = new Map();
-  for (const m of mods.filter((x) => x.enabled && x.statId)) {
+  for (const m of mods.filter((x) => x.enabled && x.statId && !x.hidden)) {
     const id = m.asNormal && m.normalId ? m.normalId : m.statId;
     const has = m.min !== null && m.min !== "" && !Number.isNaN(Number(m.min));
     const cur = byId.get(id) || { sum: 0, has: false };
@@ -100,7 +100,7 @@ export function applyQuickSearch(item, mods, props) {
   }
   const tablet = /tablet/i.test(item.itemClass || "");
   for (const m of mods) {
-    if (!m.statId) continue;
+    if (!m.statId || m.hidden) continue;
     if (QUICK_KINDS.has(m.kind)) m.enabled = true;
     // tablet: o tipo (implícito "Adds … to a Map") entra na busca; usos restantes só se você marcar
     else if (tablet && m.kind === "implicit" && !m.presetId) m.enabled = true;
