@@ -469,3 +469,33 @@ Map contains 3(2-3) additional Rare Chests
   assert.equal(mods[1].min, 10);
   assert.equal(mods[2].statId, "explicit.stat_231864447");
 });
+
+test("armadura: prefere o mod (Local) e soma mods do mesmo status", () => {
+  const st = { result: [{ id: "explicit", entries: [
+    { id: "explicit.g", text: "# to maximum Energy Shield", type: "explicit" },
+    { id: "explicit.l", text: "# to maximum Energy Shield (Local)", type: "explicit" },
+    { id: "explicit.life", text: "# to maximum Life", type: "explicit" }] }] };
+  const it = parseItem(`Item Class: Helmets
+Rarity: Rare
+Woe Ward
+Kamasan Tiara
+--------
+Energy Shield: 210
+--------
+Item Level: 84
+--------
+{ Prefix Modifier "A" (Tier: 1) }
++54(48-60) to maximum Energy Shield
+{ Prefix Modifier "B" (Tier: 1) }
++165(150-170) to maximum Life
+{ Prefix Modifier "C" (Tier: 2) }
++38(33-41) to maximum Life
+`);
+  assert.equal(it.hasLocal, true);
+  const mods = matchMods(it.mods, buildStatIndex(st), { local: it.hasLocal });
+  assert.equal(mods[0].statId, "explicit.l");
+  mods.forEach((m) => (m.enabled = true));
+  const q = buildQuery(it, mods).query.stats[0].filters;
+  assert.deepEqual(q.find((f) => f.id === "explicit.life").value, { min: 203 });
+  assert.equal(q.length, 2);
+});

@@ -186,7 +186,9 @@ export function parseItem(raw) {
   const corrupted = /^Corrupted$/m.test(text);
   const mirrored = /^Mirrored$/m.test(text);
   const advanced = /^\{.*\}$/m.test(text); // cópia avançada traz tier de cada mod
-  return { itemClass, rarity, name, baseType, baseTypeRaw, ilvl, quality, reqLevel, advanced, corrupted, mirrored, props, mods };
+  // armadura/arma: os mods de defesa/dano "planos" são locais (no trade: "... (Local)")
+  const hasLocal = /^(Energy Shield|Armour|Evasion Rating|Attacks per Second|Physical Damage|Elemental Damage|Block chance):/im.test(text);
+  return { hasLocal, itemClass, rarity, name, baseType, baseTypeRaw, ilvl, quality, reqLevel, advanced, corrupted, mirrored, props, mods };
 }
 
 const KIND_TO_TYPES = {
@@ -221,7 +223,7 @@ const SPECIAL_TYPES = { desecrated: "desecrated", fractured: "fractured", crafte
  * Descobre o id do filtro de cada mod. Mods especiais (desecrated, fractured, crafted) têm um id
  * próprio e também o id do mod comum (normalId), para poder pesquisar "como se fosse explicit".
  */
-export function matchMods(mods, index) {
+export function matchMods(mods, index, opts = {}) {
   const out = [];
   for (const mod of mods) {
     let statId = null;
@@ -230,8 +232,8 @@ export function matchMods(mods, index) {
     if (mod.presetId) {
       statId = mod.presetId;
     } else if (special) {
-      statId = index.get(special)?.get(mod.key) ?? null;
-      normalId = index.get("explicit")?.get(mod.key) ?? null;
+      statId = (opts.local && index.get(special)?.get(`${mod.key} (local)`)) || index.get(special)?.get(mod.key) || null;
+      normalId = (opts.local && index.get("explicit")?.get(`${mod.key} (local)`)) || index.get("explicit")?.get(mod.key) || null;
       if (!statId) {
         statId = normalId;
         normalId = null;
@@ -240,7 +242,8 @@ export function matchMods(mods, index) {
       }
     } else {
       for (const type of KIND_TO_TYPES[mod.kind] || ["explicit"]) {
-        const id = index.get(type)?.get(mod.key);
+        // em armadura/arma, prefere a versão "(Local)" do modificador quando o trade tem as duas
+        const id = (opts.local && index.get(type)?.get(`${mod.key} (local)`)) || index.get(type)?.get(mod.key);
         if (id) {
           statId = id;
           break;

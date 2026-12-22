@@ -95,7 +95,7 @@ async function runPriceCheck() {
     const { statIndex, baseTypes, knownBases, filterIndex } = await loadData();
     if (item.rarity === "Magic") item = { ...item, baseType: findBaseType(item.name, baseTypes) };
     item = resolveBase(item, knownBases, filterIndex);
-    state.mods = matchMods(item.mods, statIndex);
+    state.mods = matchMods(item.mods, statIndex, { local: item.hasLocal });
     state.props = matchProps(item.props, filterIndex);
   } catch (e) {
     state.mods = [];

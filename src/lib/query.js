@@ -53,17 +53,21 @@ export function buildQuery(item, mods, opts = {}, props = []) {
   }
   if (Object.keys(f).length) query.filters = f;
 
-  const filters = mods
-    .filter((m) => m.enabled && m.statId)
-    .map((m) => {
-      const x = { id: m.asNormal && m.normalId ? m.normalId : m.statId, disabled: false };
-      if (m.min !== null && m.min !== "" && !Number.isNaN(Number(m.min))) {
-        // "Busca ampla": aceita até 10% abaixo do valor marcado, para achar itens parecidos
-        const min = opts.broad ? Math.floor(Number(m.min) * 0.9) : Number(m.min);
-        x.value = { min };
-      }
-      return x;
-    });
+  // O trade compara o TOTAL do status no item: dois mods com o mesmo id (ex.: +165 e +38 de vida) viram um filtro somado.
+  const byId = new Map();
+  for (const m of mods.filter((x) => x.enabled && x.statId)) {
+    const id = m.asNormal && m.normalId ? m.normalId : m.statId;
+    const has = m.min !== null && m.min !== "" && !Number.isNaN(Number(m.min));
+    const cur = byId.get(id) || { sum: 0, has: false };
+    if (has) { cur.sum += Number(m.min); cur.has = true; }
+    byId.set(id, cur);
+  }
+  const filters = [...byId].map(([id, c]) => {
+    const x = { id, disabled: false };
+    // "Busca ampla": aceita até 10% abaixo do valor marcado, para achar itens parecidos
+    if (c.has) x.value = { min: opts.broad ? Math.floor(c.sum * 0.9) : c.sum };
+    return x;
+  });
   if (filters.length) query.stats = [{ type: "and", filters }];
 
   return { query, sort: { price: "asc" } };
