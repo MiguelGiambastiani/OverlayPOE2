@@ -414,6 +414,40 @@ pub fn run() {
             let _ = app.global_shortcut().register(m);
             let _ = app.global_shortcut().register(click_through_shortcut());
 
+            // O menu só fica por cima enquanto o foco está num programa do próprio overlay.
+            // Em vez de depender dos eventos de foco (pouco confiáveis com WebView2), olha a janela ativa do Windows.
+            #[cfg(windows)]
+            {
+                let handle = app.handle().clone();
+                std::thread::spawn(move || {
+                    let mut top = false;
+                    let mut pending = 0u8;
+                    loop {
+                        std::thread::sleep(std::time::Duration::from_millis(150));
+                        if handle.state::<ClickThrough>().0.load(Ordering::SeqCst) {
+                            top = true;
+                            pending = 0;
+                            continue;
+                        }
+                        let Some(win) = handle.get_webview_window(MENU) else { continue };
+                        if !win.is_visible().unwrap_or(false) {
+                            continue;
+                        }
+                        let want = fg::is_own(fg::current());
+                        if want == top {
+                            pending = 0;
+                        } else {
+                            pending += 1;
+                            if pending >= 2 {
+                                let _ = win.set_always_on_top(want);
+                                top = want;
+                                pending = 0;
+                            }
+                        }
+                    }
+                });
+            }
+
             let toggle = MenuItem::with_id(app, "toggle", "Abrir/fechar menu", true, None::<&str>)?;
             let update = MenuItem::with_id(app, "update", "Procurar atualizações", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Sair", true, None::<&str>)?;
