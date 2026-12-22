@@ -28,6 +28,7 @@
       <header class="titlebar" data-tauri-drag-region>
         <span class="title" id="page-title" data-tauri-drag-region>Início</span>
         <span class="version" id="version" data-tauri-drag-region></span>
+        <span class="ct" id="ct" hidden>CLICK-THROUGH · Ctrl+Shift+O para interagir</span>
         <span class="rate" id="rate" data-tauri-drag-region hidden></span>
         <button class="close" id="minimize" title="Minimizar">—</button>
         <button class="close" id="hide" title="Fechar (Esc)">✕</button>
@@ -45,6 +46,7 @@
             <table class="keys">
               <tr><td id="home-price"></td><td>Price check do item sob o mouse</td></tr>
               <tr><td id="home-menu"></td><td>Abrir / fechar este menu</td></tr>
+              <tr><td><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>O</kbd></td><td>Modo click-through: o menu fica por cima e os cliques passam para o programa de trás</td></tr>
               <tr><td><kbd>Esc</kbd></td><td>Fechar a janela em foco</td></tr>
             </table>
           </div>

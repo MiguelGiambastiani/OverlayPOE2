@@ -1,3 +1,4 @@
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 
 use tauri::{
@@ -28,6 +29,34 @@ fn default_menu() -> Shortcut {
     Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::Space)
 }
 
+/// Modo click-through do menu: fica visível e por cima, mas cliques/scroll passam para o programa de trás.
+struct ClickThrough(AtomicBool);
+
+/// Atalho fixo que alterna entre "modo interativo" e "click-through": Ctrl+Shift+O.
+fn click_through_shortcut() -> Shortcut {
+    Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::KeyO)
+}
+
+/// Liga/desliga o click-through do menu (recurso nativo: cursor events ignorados + janela que não ativa).
+fn toggle_click_through(app: &AppHandle) {
+    let Some(win) = app.get_webview_window(MENU) else { return };
+    let on = !app.state::<ClickThrough>().0.load(Ordering::SeqCst);
+    app.state::<ClickThrough>().0.store(on, Ordering::SeqCst);
+    #[cfg(windows)]
+    if let Ok(h) = win.hwnd() {
+        fg::no_activate(h.0 as isize, on);
+    }
+    let _ = win.set_ignore_cursor_events(on);
+    let _ = win.set_always_on_top(true);
+    if on && !win.is_visible().unwrap_or(false) {
+        let _ = win.show();
+    }
+    if !on {
+        let _ = win.set_focus(); // voltou ao modo interativo
+    }
+    let _ = app.emit("click-through", on);
+}
+
 /// Janela do jogo (a que tinha o foco quando o atalho foi apertado), para devolver o foco a ela.
 struct GameWindow(Mutex<isize>);
 
@@ -56,6 +85,19 @@ mod fg {
             SetForegroundWindow(h as _);
         }
     }
+
+    /// WS_EX_NOACTIVATE: clicar na janela não tira o foco do programa de trás.
+    pub fn no_activate(h: isize, on: bool) {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE, WS_EX_NOACTIVATE,
+        };
+        unsafe {
+            let cur = GetWindowLongPtrW(h as _, GWL_EXSTYLE);
+            let flag = WS_EX_NOACTIVATE as isize;
+            let next = if on { cur | flag } else { cur & !flag };
+            SetWindowLongPtrW(h as _, GWL_EXSTYLE, next);
+        }
+    }
 }
 
 #[cfg(not(windows))]
@@ -67,6 +109,7 @@ mod fg {
         false
     }
     pub fn focus(_h: isize) {}
+    pub fn no_activate(_h: isize, _on: bool) {}
 }
 
 /// Envia um único Ctrl+Alt+C ao jogo: a cópia "avançada", que traz tier e tipo de cada mod.
@@ -202,6 +245,7 @@ fn apply_shortcuts(app: &AppHandle, price: Shortcut, menu: Shortcut) -> Result<(
     gs.unregister_all().map_err(|e| e.to_string())?;
     gs.register(price.clone()).map_err(|e| format!("price check: {e}"))?;
     gs.register(menu.clone()).map_err(|e| format!("menu: {e}"))?;
+    let _ = gs.register(click_through_shortcut());
     let st = app.state::<Shortcuts>();
     *st.price.lock().unwrap() = price;
     *st.menu.lock().unwrap() = menu;
@@ -308,7 +352,11 @@ pub fn run() {
         .on_window_event(|window, event| {
             if window.label() == MENU {
                 if let tauri::WindowEvent::Focused(focused) = event {
-                    let _ = window.set_always_on_top(*focused);
+                    // em click-through o menu fica sempre por cima
+                    let ct = window.app_handle().state::<ClickThrough>().0.load(Ordering::SeqCst);
+                    if !ct {
+                        let _ = window.set_always_on_top(*focused);
+                    }
                 }
             }
         })
@@ -318,6 +366,7 @@ pub fn run() {
         })
         .manage(PendingUpdate(Mutex::new(None)))
         .manage(GameWindow(Mutex::new(0)))
+        .manage(ClickThrough(AtomicBool::new(false)))
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_clipboard_manager::init())
@@ -334,7 +383,9 @@ pub fn run() {
                         let b = st.menu.lock().unwrap().clone();
                         (a, b)
                     };
-                    if shortcut == &menu_sc {
+                    if shortcut == &click_through_shortcut() {
+                        toggle_click_through(app);
+                    } else if shortcut == &menu_sc {
                         toggle_window(app, MENU);
                     } else if shortcut == &price_sc {
                         price_check(app.clone());
@@ -361,6 +412,7 @@ pub fn run() {
             // Se outro programa já usa o atalho, o app abre mesmo assim; dá para trocar no menu.
             let _ = app.global_shortcut().register(p);
             let _ = app.global_shortcut().register(m);
+            let _ = app.global_shortcut().register(click_through_shortcut());
 
             let toggle = MenuItem::with_id(app, "toggle", "Abrir/fechar menu", true, None::<&str>)?;
             let update = MenuItem::with_id(app, "update", "Procurar atualizações", true, None::<&str>)?;

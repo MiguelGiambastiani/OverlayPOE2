@@ -82,3 +82,6 @@ table.mk { width: 100%; border-collapse: collapse; margin-top: 8px; table-layout
 .rate[hidden] { display: none; }
 .mini .mrow .pr { white-space: nowrap; }
 .mini .mrow > span:last-child { min-width: 54px; text-align: right; }
+.ct { color: #e5604f; font-size: 11px; font-weight: 700; margin-right: 10px; }
+.ct[hidden] { display: none; }
+body.clickthrough .shell { opacity: 0.88; }

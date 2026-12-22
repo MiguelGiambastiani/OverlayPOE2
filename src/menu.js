@@ -49,6 +49,10 @@ $("install-update").addEventListener("click", async () => {
     btn.disabled = false;
   }
 });
+tauri.event.listen("click-through", (e) => {
+  $("ct").hidden = !e.payload;
+  document.body.classList.toggle("clickthrough", Boolean(e.payload));
+});
 $("hide").addEventListener("click", () => win.hide());
 $("minimize").addEventListener("click", () => win.minimize());
 
