@@ -135,12 +135,7 @@ document.addEventListener("keydown", async (e) => {
   }
   if (e.key === "Escape") win.hide();
 });
-window.addEventListener("blur", () => {
-  cancelRecord();
-  // clicou em outro programa (Discord, navegador…): o menu vai para trás dele
-  win.setAlwaysOnTop(false).catch(() => {});
-});
-window.addEventListener("focus", () => win.setAlwaysOnTop(true).catch(() => {}));
+window.addEventListener("blur", () => cancelRecord());
 
 // aplica os atalhos salvos (o app sempre começa com os padrões)
 if (getSetting("hotkeyPrice") !== DEFAULTS.hotkeyPrice || getSetting("hotkeyMenu") !== DEFAULTS.hotkeyMenu) {

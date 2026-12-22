@@ -181,11 +181,17 @@ fn toggle_window(app: &AppHandle, label: &str) {
             // minimizado: o atalho traz de volta
             let _ = win.unminimize();
             let _ = win.show();
+            let _ = win.set_always_on_top(label == MENU || label == "overlay");
+            let _ = win.set_focus();
+        } else if label == MENU && win.is_visible().unwrap_or(false) && !win.is_focused().unwrap_or(true) {
+            // aberto mas atrás de outro programa: o atalho traz para a frente
+            let _ = win.set_always_on_top(true);
             let _ = win.set_focus();
         } else if win.is_visible().unwrap_or(false) {
             let _ = win.hide();
         } else {
             let _ = win.show();
+            let _ = win.set_always_on_top(true);
             let _ = win.set_focus();
         }
     }
@@ -298,6 +304,14 @@ async fn install_update(app: AppHandle) -> Result<(), String> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // Menu grande: só fica por cima enquanto tem o foco; ao clicar em outro programa (Discord, navegador) vai para trás.
+        .on_window_event(|window, event| {
+            if window.label() == MENU {
+                if let tauri::WindowEvent::Focused(focused) = event {
+                    let _ = window.set_always_on_top(*focused);
+                }
+            }
+        })
         .manage(Shortcuts {
             price: Mutex::new(default_price()),
             menu: Mutex::new(default_menu()),
