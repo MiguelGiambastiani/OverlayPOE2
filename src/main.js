@@ -82,16 +82,6 @@ async function runPriceCheck() {
     raw.unshift(text.slice(0, 3500));
     localStorage.setItem("pcraw", JSON.stringify(raw.slice(0, 6)));
   } catch {}
-  if (!item && /^-{8}$/m.test(text) && text.length > 40) {
-    // Veio um item, mas num idioma que o price check ainda não lê (ex.: jogo em português)
-    state.item = null;
-    el.card.hidden = true;
-    el.controls.hidden = true;
-    el.results.hidden = true;
-    await showOverlay();
-    setStatus("O jogo está em outro idioma. O price check só lê itens em inglês: no Path of Exile 2, vá em Opções → Idioma, escolha English e reinicie o jogo.");
-    return;
-  }
   if (!item) {
     // Nada copiado (mouse fora de um item): não abre a janela. Se já estava aberta, só avisa.
     setStatus("Nenhum item copiado. Passe o mouse sobre o item e use o atalho.");

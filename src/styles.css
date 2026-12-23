@@ -141,4 +141,3 @@ table.res { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .line.rar-c .lt { text-align: center; }
 .propgrid .line.hc { font-size: 11px; gap: 2px; }
 .propgrid .line.hc input.min { width: 42px; }
-.status { white-space: normal; line-height: 1.4; }
