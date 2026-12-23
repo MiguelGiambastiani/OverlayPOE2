@@ -529,3 +529,12 @@ Corrompido`;
   assert.match(out, /^Corrupted$/m);
   assert.equal(normalizeLang(pt, "en"), pt);
 });
+
+import { buildNameMap, translateRow } from "../src/lib/names.js";
+test("nomes em português para o Market Prices", () => {
+  const st = (t, img) => ({ result: [{ id: "c", entries: [{ id: "divine", text: t, image: img }] }] });
+  const map = buildNameMap(st("Divine Orb", "/x/Art/Currency/DivineOrb.png"), st("Orbe Divino", "/x/Art/Currency/DivineOrb.png"), { result: [] }, { result: [] });
+  assert.equal(translateRow({ name: "Divine Orb", icon: "" }, map).name, "Orbe Divino");
+  assert.equal(translateRow({ name: "Outro", icon: "https://a/b/divineorb.webp" }, map).name, "Orbe Divino");
+  assert.equal(translateRow({ name: "Nada", icon: "" }, map).name, "Nada");
+});

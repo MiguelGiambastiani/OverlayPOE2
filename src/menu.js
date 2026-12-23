@@ -9,7 +9,7 @@ const $ = (id) => document.getElementById(id);
 /* ---------- navegação ---------- */
 import { initMarket } from "./market-ui.js";
 const titles = { home: "Início", market: "Market Prices", keys: "Atalhos", options: "Opções" };
-const market = initMarket({ fetchFn: (url, init) => tauri.http.fetch(url, init), $ });
+const market = initMarket({ fetchFn: (url, init) => tauri.http.fetch(url, init), $, nameSources: () => trade.nameSources() });
 let marketLoaded = false;
 document.querySelectorAll(".rbtn").forEach((btn) =>
   btn.addEventListener("click", () => {
@@ -176,7 +176,7 @@ $("copy-diag").addEventListener("click", async () => {
     const raw = JSON.parse(localStorage.getItem("pcraw") || "[]");
     raw.forEach((t, i) => out.push(`--- Texto copiado ${i + 1} ---\n${t}`));
   } catch {}
-  out.push(`Idioma: ${getSetting("lang")} · trade pt: ${localStorage.getItem("tradeBase:pt") || localStorage.getItem("s:tradeBasePt") || "(não testado)"} · teste: ${localStorage.getItem("langprobe") || "-"}`);
+  out.push(`Idioma: ${getSetting("lang")} · trade pt: ${localStorage.getItem("tradeBase:pt") || "(não testado)"} · teste: ${localStorage.getItem("langprobe") || "-"}`);
   out.push(`Último price check:\n${localStorage.getItem("diag") || "(nenhum ainda)"}`);
   const filters = readCache("filters");
   const groups = filters?.result || filters;
@@ -257,9 +257,7 @@ setTimeout(checkShortcuts, 1500);
 /* ---------- idioma ---------- */
 function paintLang() {
   const pt = getSetting("lang") === "pt";
-  $("s-base-row").hidden = !pt;
   $("test-lang").hidden = !pt;
-  $("s-base").value = localStorage.getItem("s:tradeBasePt") || "";
 }
 fillSelect($("s-lang"), OPTIONS.lang, getSetting("lang"));
 paintLang();
@@ -267,10 +265,6 @@ $("s-lang").addEventListener("change", () => {
   setSetting("lang", $("s-lang").value);
   paintLang();
   $("lang-msg").textContent = $("s-lang").value === "pt" ? "Idioma alterado. Aperte Testar para conferir o trade em português." : "Idioma alterado para English.";
-});
-$("s-base").addEventListener("change", () => {
-  const v = $("s-base").value.trim();
-  try { v ? localStorage.setItem("s:tradeBasePt", v) : localStorage.removeItem("s:tradeBasePt"); localStorage.removeItem("tradeBase:pt"); } catch {}
 });
 $("test-lang").addEventListener("click", async () => {
   $("lang-msg").textContent = "Testando…";

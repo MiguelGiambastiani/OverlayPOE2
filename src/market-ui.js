@@ -1,5 +1,6 @@
 import { MARKET_TYPES, createMarketClient, formatPrice, formatNum, formatChange, sortRows, iconUrl } from "./lib/market.js";
 import { getSetting } from "./lib/settings.js";
+import { buildNameMap, translateRow } from "./lib/names.js";
 
 const FAV_KEY = "market:favs";
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -37,7 +38,24 @@ const OVERRIDES = [
 const PREF_ICON = { Ritual: /dextral[\s-]annulment/i };
 const moved = (r) => OVERRIDES.find((o) => o.re.test(r.name) || o.re.test(r.id));
 
-export function initMarket({ fetchFn, $ }) {
+const WEEK = 7 * 24 * 60 * 60 * 1000;
+let namesP = null;
+/** Mapa de nomes em português (cache de 7 dias); null se não for português ou se falhar. */
+function ptNames(nameSources) {
+  if (getSetting("lang") !== "pt") return Promise.resolve(null);
+  return (namesP ||= (async () => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("market:ptnames") || "null");
+      if (saved && Date.now() - saved.t < WEEK) return saved.map;
+    } catch {}
+    const [a, b, c, d] = await nameSources();
+    const map = buildNameMap(a, b, c, d);
+    try { localStorage.setItem("market:ptnames", JSON.stringify({ t: Date.now(), map })); } catch {}
+    return map;
+  })().catch(() => { namesP = null; return null; }));
+}
+
+export function initMarket({ fetchFn, $, nameSources }) {
   const raw = createMarketClient(fetchFn, localStorage);
   const client = {
     league: (w) => raw.league(w),
@@ -62,6 +80,8 @@ export function initMarket({ fetchFn, $ }) {
           }
         }
       }
+      const names = await ptNames(nameSources);
+      if (names) rows = rows.map((r) => translateRow(r, names));
       return { ...(ov || { primary: "", primaryIcon: "", icons: {}, updated: Date.now() }), rows };
     },
   };

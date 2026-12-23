@@ -4,8 +4,8 @@ const BASE = "https://www.pathofexile.com/api/trade2";
 const UA = "OverlayPOE2/0.2 (+https://github.com/MiguelGiambastiani/OverlayPOE2)";
 const DAY = 24 * 60 * 60 * 1000;
 
-// Endereços testados para o trade em português (o primeiro que responder é guardado).
-export const PT_BASES = ["https://br.pathofexile.com/api/trade2", "https://pathofexile2.com/br/api/trade2"];
+// Trade em português (confirmado funcionando).
+export const PT_BASE = "https://br.pathofexile.com/api/trade2";
 
 export function createTradeClient(fetchFn, storage, opts = {}) {
   const lang = () => {
@@ -49,29 +49,14 @@ export function createTradeClient(fetchFn, storage, opts = {}) {
 
   const read = (k) => { try { return (storage.getItem(k) || "").trim(); } catch { return ""; } };
 
-  /** Endereço da API: inglês = fixo; português = o informado em Opções ou o primeiro de PT_BASES que responder. */
-  async function probePt() {
-    const tried = [];
-    const manual = read("s:tradeBasePt");
-    for (const base of manual ? [manual] : PT_BASES) {
-      try {
-        const res = await fetchFn(`${base}/data/leagues`, { headers });
-        const ok = res.ok && Array.isArray((await res.json())?.result);
-        tried.push(`${base} → ${ok ? "ok" : `HTTP ${res.status}`}`);
-        if (ok) {
-          try { storage.setItem("tradeBase:pt", base); } catch {}
-          return { base, tried };
-        }
-      } catch (e) {
-        tried.push(`${base} → ${e?.message || e}`);
-      }
-    }
-    const err = new Error(`Não consegui acessar o trade em português (${tried.join("; ")}). Volte o idioma para English em Opções.`);
-    throw err;
-  }
   async function base() {
-    if (lang() !== "pt") return BASE;
-    return read("s:tradeBasePt") || read("tradeBase:pt") || (await probePt()).base;
+    return lang() === "pt" ? PT_BASE : BASE;
+  }
+  /** Teste do botão em Opções. */
+  async function probePt() {
+    const res = await fetchFn(`${PT_BASE}/data/leagues`, { headers });
+    if (!res.ok) throw new Error(`O trade em português respondeu HTTP ${res.status}.`);
+    return { base: PT_BASE, tried: [`${PT_BASE} → ok`] };
   }
 
   async function cached(name, path) {
@@ -104,6 +89,11 @@ export function createTradeClient(fetchFn, storage, opts = {}) {
     },
     probePt,
     lang,
+    /** static + items em inglês e português (para traduzir nomes do Market Prices). */
+    async nameSources() {
+      const get = (b, p) => request(`${b}${p}`);
+      return Promise.all([get(BASE, "/data/static"), get(PT_BASE, "/data/static"), get(BASE, "/data/items"), get(PT_BASE, "/data/items")]);
+    },
 
     async search(league, body) {
       return request(`${await base()}/search/poe2/${encodeURIComponent(league)}`, {
