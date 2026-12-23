@@ -1,4 +1,4 @@
-import { parseItem, buildStatIndex, matchMods, findBaseType, cleanMarkup, buildFilterIndex, matchProps, resolveBase, mergeSameStat } from "./lib/parser.js";
+import { parseItem, buildStatIndex, matchMods, findBaseType, cleanMarkup, buildFilterIndex, matchProps, resolveBase, mergeSameStat, normalizeLang } from "./lib/parser.js";
 import { buildQuery, shouldAutoSearch, applyQuickSearch } from "./lib/query.js";
 import { createTradeClient, baseTypesFrom, defaultLeague } from "./lib/trade.js";
 import { modText, timeAgo, listingMods, listingFlags, modCountText } from "./lib/format.js";
@@ -13,7 +13,7 @@ let autoSearching = false;
 let timer = null;
 let blockedUntil = 0;
 let lastSearch = 0;
-const trade = createTradeClient((url, init) => tauri.http.fetch(url, init), localStorage);
+const trade = createTradeClient((url, init) => tauri.http.fetch(url, init), localStorage, { lang: () => getSetting("lang") });
 
 const $ = (id) => document.getElementById(id);
 const el = { panel: $("panel"), content: $("content"), card: $("card"), lines: $("lines"), controls: $("controls"), results: $("results"), tip: $("tip"), status: $("status"), league: $("league"), search: $("search") };
@@ -37,7 +37,7 @@ new ResizeObserver(() => {
 
 /* ---------- dados do trade ---------- */
 async function loadData() {
-  if (data) return data;
+  if (data && data.lang === getSetting("lang")) return data;
   setStatus("Carregando dados do trade…");
   const [stats, items, filters] = await Promise.all([
     trade.stats(),
@@ -45,7 +45,7 @@ async function loadData() {
     trade.filters().catch(() => ({ result: [] })), // sem isso só os status de cima ficam sem filtro
   ]);
   const baseTypes = baseTypesFrom(items);
-  data = { statIndex: buildStatIndex(stats), baseTypes, knownBases: new Set(baseTypes), filterIndex: buildFilterIndex(filters) };
+  data = { lang: getSetting("lang"), statIndex: buildStatIndex(stats), baseTypes, knownBases: new Set(baseTypes), filterIndex: buildFilterIndex(filters) };
   return data;
 }
 
@@ -73,6 +73,7 @@ async function showOverlay() {
 async function runPriceCheck() {
   let text = "";
   try { text = await tauri.clipboardManager.readText(); } catch {}
+  text = normalizeLang(text, getSetting("lang"));
   let item = parseItem(text);
   state.rawText = text;
   try {

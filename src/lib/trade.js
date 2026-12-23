@@ -4,7 +4,13 @@ const BASE = "https://www.pathofexile.com/api/trade2";
 const UA = "OverlayPOE2/0.2 (+https://github.com/MiguelGiambastiani/OverlayPOE2)";
 const DAY = 24 * 60 * 60 * 1000;
 
-export function createTradeClient(fetchFn, storage) {
+// Endereços testados para o trade em português (o primeiro que responder é guardado).
+export const PT_BASES = ["https://br.pathofexile.com/api/trade2", "https://pathofexile2.com/br/api/trade2"];
+
+export function createTradeClient(fetchFn, storage, opts = {}) {
+  const lang = () => {
+    try { return opts.lang ? opts.lang() : "en"; } catch { return "en"; }
+  };
   const headers = { "User-Agent": UA, Accept: "application/json" };
 
   // Cookie de sessão do usuário (opcional): com ele o trade devolve o token de "viajar para o hideout".
@@ -41,13 +47,40 @@ export function createTradeClient(fetchFn, storage) {
     return res.json();
   }
 
+  const read = (k) => { try { return (storage.getItem(k) || "").trim(); } catch { return ""; } };
+
+  /** Endereço da API: inglês = fixo; português = o informado em Opções ou o primeiro de PT_BASES que responder. */
+  async function probePt() {
+    const tried = [];
+    const manual = read("s:tradeBasePt");
+    for (const base of manual ? [manual] : PT_BASES) {
+      try {
+        const res = await fetchFn(`${base}/data/leagues`, { headers });
+        const ok = res.ok && Array.isArray((await res.json())?.result);
+        tried.push(`${base} → ${ok ? "ok" : `HTTP ${res.status}`}`);
+        if (ok) {
+          try { storage.setItem("tradeBase:pt", base); } catch {}
+          return { base, tried };
+        }
+      } catch (e) {
+        tried.push(`${base} → ${e?.message || e}`);
+      }
+    }
+    const err = new Error(`Não consegui acessar o trade em português (${tried.join("; ")}). Volte o idioma para English em Opções.`);
+    throw err;
+  }
+  async function base() {
+    if (lang() !== "pt") return BASE;
+    return read("s:tradeBasePt") || read("tradeBase:pt") || (await probePt()).base;
+  }
+
   async function cached(name, path) {
-    const key = `cache:${name}`;
+    const key = lang() === "pt" ? `cache:pt:${name}` : `cache:${name}`;
     try {
       const saved = JSON.parse(storage.getItem(key) || "null");
       if (saved && Date.now() - saved.t < DAY) return saved.data;
     } catch {}
-    const data = await request(`${BASE}${path}`);
+    const data = await request(`${await base()}${path}`);
     try {
       storage.setItem(key, JSON.stringify({ t: Date.now(), data }));
     } catch {}
@@ -58,10 +91,22 @@ export function createTradeClient(fetchFn, storage) {
     stats: () => cached("stats", "/data/stats"),
     items: () => cached("items", "/data/items"),
     filters: () => cached("filters", "/data/filters"),
-    leagues: () => cached("leagues", "/data/leagues"),
+    // ligas: sempre pelo endereço em inglês (os ids são os mesmos)
+    leagues: async () => {
+      const key = "cache:leagues";
+      try {
+        const saved = JSON.parse(storage.getItem(key) || "null");
+        if (saved && Date.now() - saved.t < DAY) return saved.data;
+      } catch {}
+      const data = await request(`${BASE}/data/leagues`);
+      try { storage.setItem(key, JSON.stringify({ t: Date.now(), data })); } catch {}
+      return data;
+    },
+    probePt,
+    lang,
 
     async search(league, body) {
-      return request(`${BASE}/search/poe2/${encodeURIComponent(league)}`, {
+      return request(`${await base()}/search/poe2/${encodeURIComponent(league)}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
@@ -96,7 +141,7 @@ export function createTradeClient(fetchFn, storage) {
       const referer = league && searchId
         ? `https://www.pathofexile.com/trade2/search/poe2/${encodeURIComponent(league)}/${searchId}`
         : "https://www.pathofexile.com/trade2";
-      return request(`${BASE}/whisper`, {
+      return request(`${await base()}/whisper`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -111,7 +156,7 @@ export function createTradeClient(fetchFn, storage) {
     async listings(searchId, ids) {
       if (!ids.length) return [];
       const batch = ids.slice(0, 10).join(",");
-      const data = await request(`${BASE}/fetch/${batch}?query=${searchId}&realm=poe2`);
+      const data = await request(`${await base()}/fetch/${batch}?query=${searchId}&realm=poe2`);
       return data.result || [];
     },
   };

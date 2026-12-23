@@ -1,8 +1,9 @@
 // Configurações guardadas no localStorage (compartilhado entre o menu e o price check).
 
-export const DEFAULTS = { league: "", status: "online", currency: "any", indexed: "any", hotkeyPrice: "Alt+KeyE", hotkeyMenu: "Ctrl+Shift+Space" };
+export const DEFAULTS = { league: "", lang: "en", status: "online", currency: "any", indexed: "any", hotkeyPrice: "Alt+KeyE", hotkeyMenu: "Ctrl+Shift+Space" };
 
 export const OPTIONS = {
+  lang: [["en", "English"], ["pt", "Português (beta)"]],
   status: [["online", "Online"], ["securable", "Compra direta"], ["any", "Qualquer"]],
   currency: [["any", "Moeda: todas"], ["exalted", "Exalted"], ["divine", "Divine"], ["chaos", "Chaos"]],
   indexed: [["any", "Data: todas"], ["1day", "1 dia"], ["3days", "3 dias"], ["1week", "1 semana"], ["2weeks", "2 semanas"], ["1month", "1 mês"]],

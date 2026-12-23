@@ -396,3 +396,38 @@ export function mergeSameStat(mods) {
   }
   return mods;
 }
+
+/**
+ * Jogo em português: troca os rótulos do texto copiado pelos equivalentes em inglês (que o parser conhece).
+ * Os textos dos modificadores e nomes ficam em português e são casados com os dados do trade em português.
+ */
+export function normalizeLang(text, lang) {
+  if (lang !== "pt" || !text) return text;
+  const rar = { Normal: "Normal", "Mágico": "Magic", Magico: "Magic", Raro: "Rare", "Único": "Unique", Unico: "Unique", Moeda: "Currency", "Gema": "Gem" };
+  const lines = text.split(/\r?\n/).map((l) => {
+    let m;
+    if ((m = l.match(/^Classe do Item:\s*(.*)$/))) return `Item Class: ${m[1]}`;
+    if ((m = l.match(/^Raridade:\s*(.*)$/))) return `Rarity: ${rar[m[1].trim()] || m[1].trim()}`;
+    if ((m = l.match(/^N[íi]vel do Item:\s*(.*)$/))) return `Item Level: ${m[1]}`;
+    if ((m = l.match(/^Qualidade:\s*(.*)$/))) return `Quality: ${m[1]}`;
+    if ((m = l.match(/^Soquetes:\s*(.*)$/))) return `Sockets: ${m[1]}`;
+    if ((m = l.match(/^Requer:\s*(.*)$/))) {
+      const r = m[1].replace(/N[íi]vel/i, "Level").replace(/\bFor\b/g, "Str").replace(/\bDes\b/g, "Dex");
+      return `Requires: ${r}`;
+    }
+    if (/^Corrompid[oa]$/i.test(l.trim())) return "Corrupted";
+    if (/^Espelhad[oa]$/i.test(l.trim())) return "Mirrored";
+    if (/^N[ãa]o Identificad[oa]$/i.test(l.trim())) return "Unidentified";
+    if ((m = l.match(/^Rest(?:am|a)\s+(\d+)\s+utiliza[çc](?:ões|ão|oes|ao)$/i))) return `${m[1]} uses remaining`;
+    if ((m = l.match(/^\{\s*Modificador de (Prefixo|Sufixo)(.*)\}$/))) {
+      const rest = m[2].replace(/\((?:N[íi]vel|Tier):\s*(\d+)\)/i, "(Tier: $1)");
+      return `{ ${m[1] === "Prefixo" ? "Prefix" : "Suffix"} Modifier${rest}}`;
+    }
+    if ((m = l.match(/^\{\s*Modificador (Impl[íi]cito|Desecrado|Fraturado|Criado)(.*)\}$/))) {
+      const kind = { "Implícito": "Implicit", Implicito: "Implicit", Desecrado: "Desecrated", Fraturado: "Fractured", Criado: "Crafted" }[m[1]];
+      return `{ ${kind} Modifier${m[2]}}`;
+    }
+    return l;
+  });
+  return lines.join("\n");
+}

@@ -26,6 +26,12 @@
           "url": "https://www.pathofexile.com/*"
         },
         {
+          "url": "https://br.pathofexile.com/*"
+        },
+        {
+          "url": "https://pathofexile2.com/*"
+        },
+        {
           "url": "https://web.poecdn.com/*"
         },
         {

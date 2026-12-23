@@ -503,3 +503,29 @@ Item Level: 84
   assert.deepEqual(q.find((f) => f.id === "explicit.life").value, { min: 203 });
   assert.equal(q.length, 2);
 });
+
+import { normalizeLang } from "../src/lib/parser.js";
+test("português: rótulos do texto copiado viram os do parser", () => {
+  const pt = `Classe do Item: Peitorais
+Raridade: Raro
+Veste de Assassino
+Veste de Seda
+--------
+Requer: Nível 65, 100 Int
+--------
+Nível do Item: 80
+--------
+{ Modificador de Prefixo "Hale" (Tier: 3) — Vida }
++50 de vida máxima
+Restam 10 utilizações
+Corrompido`;
+  const out = normalizeLang(pt, "pt");
+  assert.match(out, /^Item Class: Peitorais$/m);
+  assert.match(out, /^Rarity: Rare$/m);
+  assert.match(out, /^Item Level: 80$/m);
+  assert.match(out, /^Requires: Level 65, 100 Int$/m);
+  assert.match(out, /^\{ Prefix Modifier "Hale" \(Tier: 3\)/m);
+  assert.match(out, /^10 uses remaining$/m);
+  assert.match(out, /^Corrupted$/m);
+  assert.equal(normalizeLang(pt, "en"), pt);
+});

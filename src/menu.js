@@ -148,7 +148,7 @@ if (getSetting("hotkeyPrice") !== DEFAULTS.hotkeyPrice || getSetting("hotkeyMenu
 renderKeys();
 
 /* ---------- opções ---------- */
-const trade = createTradeClient((url, init) => tauri.http.fetch(url, init), localStorage);
+const trade = createTradeClient((url, init) => tauri.http.fetch(url, init), localStorage, { lang: () => getSetting("lang") });
 fillLeagueSelect($("s-league"), trade, defaultLeague);
 for (const key of ["currency", "status", "indexed"]) {
   const sel = $(`s-${key}`);
@@ -176,6 +176,7 @@ $("copy-diag").addEventListener("click", async () => {
     const raw = JSON.parse(localStorage.getItem("pcraw") || "[]");
     raw.forEach((t, i) => out.push(`--- Texto copiado ${i + 1} ---\n${t}`));
   } catch {}
+  out.push(`Idioma: ${getSetting("lang")} · trade pt: ${localStorage.getItem("tradeBase:pt") || localStorage.getItem("s:tradeBasePt") || "(não testado)"} · teste: ${localStorage.getItem("langprobe") || "-"}`);
   out.push(`Último price check:\n${localStorage.getItem("diag") || "(nenhum ainda)"}`);
   const filters = readCache("filters");
   const groups = filters?.result || filters;
@@ -252,3 +253,33 @@ async function checkShortcuts() {
   } catch {}
 }
 setTimeout(checkShortcuts, 1500);
+
+/* ---------- idioma ---------- */
+function paintLang() {
+  const pt = getSetting("lang") === "pt";
+  $("s-base-row").hidden = !pt;
+  $("test-lang").hidden = !pt;
+  $("s-base").value = localStorage.getItem("s:tradeBasePt") || "";
+}
+fillSelect($("s-lang"), OPTIONS.lang, getSetting("lang"));
+paintLang();
+$("s-lang").addEventListener("change", () => {
+  setSetting("lang", $("s-lang").value);
+  paintLang();
+  $("lang-msg").textContent = $("s-lang").value === "pt" ? "Idioma alterado. Aperte Testar para conferir o trade em português." : "Idioma alterado para English.";
+});
+$("s-base").addEventListener("change", () => {
+  const v = $("s-base").value.trim();
+  try { v ? localStorage.setItem("s:tradeBasePt", v) : localStorage.removeItem("s:tradeBasePt"); localStorage.removeItem("tradeBase:pt"); } catch {}
+});
+$("test-lang").addEventListener("click", async () => {
+  $("lang-msg").textContent = "Testando…";
+  try {
+    const { base, tried } = await trade.probePt();
+    $("lang-msg").textContent = `Funcionou: ${base}`;
+    localStorage.setItem("langprobe", tried.join("; "));
+  } catch (e) {
+    $("lang-msg").textContent = String(e.message || e);
+    localStorage.setItem("langprobe", String(e.message || e));
+  }
+});
