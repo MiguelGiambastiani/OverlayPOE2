@@ -75,6 +75,9 @@ async function runPriceCheck() {
   try { text = await tauri.clipboardManager.readText(); } catch {}
   let item = parseItem(text);
   state.rawText = text;
+  try {
+    localStorage.setItem("pclog", JSON.stringify({ quando: new Date().toISOString(), copiado: text.length, item: Boolean(item), inicio: text.slice(0, 80) }));
+  } catch {}
   if (!item) {
     // Nada copiado (mouse fora de um item): não abre a janela. Se já estava aberta, só avisa.
     setStatus("Nenhum item copiado. Passe o mouse sobre o item e use o atalho.");

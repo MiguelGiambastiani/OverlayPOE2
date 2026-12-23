@@ -253,6 +253,16 @@ fn apply_shortcuts(app: &AppHandle, price: Shortcut, menu: Shortcut) -> Result<(
 }
 
 /// Troca os atalhos globais. Texto no formato "Alt+KeyE", "Ctrl+Shift+Space".
+/// Quais atalhos globais o Windows aceitou registrar (outro programa pode estar usando o mesmo).
+#[tauri::command]
+fn shortcut_status(app: AppHandle) -> (bool, bool) {
+    let st = app.state::<Shortcuts>();
+    let p = st.price.lock().unwrap().clone();
+    let m = st.menu.lock().unwrap().clone();
+    let gs = app.global_shortcut();
+    (gs.is_registered(p), gs.is_registered(m))
+}
+
 #[tauri::command]
 fn set_shortcuts(app: AppHandle, price: String, menu: String) -> Result<(), String> {
     let p: Shortcut = price
@@ -400,6 +410,7 @@ pub fn run() {
             poe_login,
             install_update,
             set_shortcuts,
+            shortcut_status,
             pause_shortcuts
         ])
         .setup(|app| {

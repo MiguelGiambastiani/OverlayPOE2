@@ -167,6 +167,11 @@ $("copy-diag").addEventListener("click", async () => {
   const out = [];
   out.push(`Versão: ${$("version").textContent}`);
   out.push(`Amostra poe.ninja: ${localStorage.getItem("market:sample") || "(nenhuma)"}`);
+  try {
+    const [pOk, mOk] = await invoke("shortcut_status");
+    out.push(`Atalhos registrados: price check=${pOk} menu=${mOk} (${getSetting("hotkeyPrice")} / ${getSetting("hotkeyMenu")})`);
+  } catch (e) { out.push(`Atalhos: erro ${e}`); }
+  out.push(`Último Alt+E recebido: ${localStorage.getItem("pclog") || "(nunca chegou ao overlay)"}`);
   out.push(`Último price check:\n${localStorage.getItem("diag") || "(nenhum ainda)"}`);
   const filters = readCache("filters");
   const groups = filters?.result || filters;
@@ -233,3 +238,13 @@ market.home();
 });
 renderSession();
 market.home();
+
+/* aviso quando o Windows não aceitou o atalho (outro programa usa a mesma combinação) */
+async function checkShortcuts() {
+  try {
+    const [pOk, mOk] = await invoke("shortcut_status");
+    const bad = [!pOk && "price check", !mOk && "menu"].filter(Boolean);
+    if (bad.length) say(`Outro programa já usa o atalho do ${bad.join(" e do ")}. Troque a combinação aqui em Atalhos.`, true);
+  } catch {}
+}
+setTimeout(checkShortcuts, 1500);
