@@ -172,6 +172,10 @@ $("copy-diag").addEventListener("click", async () => {
     out.push(`Atalhos registrados: price check=${pOk} menu=${mOk} (${getSetting("hotkeyPrice")} / ${getSetting("hotkeyMenu")})`);
   } catch (e) { out.push(`Atalhos: erro ${e}`); }
   out.push(`Último Alt+E recebido: ${localStorage.getItem("pclog") || "(nunca chegou ao overlay)"}`);
+  try {
+    const raw = JSON.parse(localStorage.getItem("pcraw") || "[]");
+    raw.forEach((t, i) => out.push(`--- Texto copiado ${i + 1} ---\n${t}`));
+  } catch {}
   out.push(`Último price check:\n${localStorage.getItem("diag") || "(nenhum ainda)"}`);
   const filters = readCache("filters");
   const groups = filters?.result || filters;

@@ -77,6 +77,10 @@ async function runPriceCheck() {
   state.rawText = text;
   try {
     localStorage.setItem("pclog", JSON.stringify({ quando: new Date().toISOString(), copiado: text.length, item: Boolean(item), inicio: text.slice(0, 80) }));
+    // guarda os 6 últimos textos copiados (para conferir idiomas/formatos novos)
+    const raw = JSON.parse(localStorage.getItem("pcraw") || "[]");
+    raw.unshift(text.slice(0, 3500));
+    localStorage.setItem("pcraw", JSON.stringify(raw.slice(0, 6)));
   } catch {}
   if (!item && /^-{8}$/m.test(text) && text.length > 40) {
     // Veio um item, mas num idioma que o price check ainda não lê (ex.: jogo em português)
