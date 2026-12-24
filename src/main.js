@@ -426,7 +426,7 @@ el.results.addEventListener("click", async (e) => {
   if (!btn) return;
   const entry = state.listings[Number(btn.dataset.go)];
   const token = entry?.listing?.hideout_token;
-  if (!trade.hasSession()) return setStatus(T("Para viajar ao hideout, entre com sua conta em Opções → Conta do Path of Exile."));
+  if (!trade.hasSession()) return setStatus(T("Para viajar ao hideout, entre com sua conta em Opções → Geral → Conta do Path of Exile."));
   if (!token) return setStatus(T("O trade não mandou o token de hideout deste anúncio (a sessão pode ter expirado). Atualize a busca ou entre de novo em Opções."));
   btn.disabled = true;
   setStatus(T("Pedindo para viajar ao hideout de {n}…", { n: entry.listing.account?.name || T("vendedor") }));

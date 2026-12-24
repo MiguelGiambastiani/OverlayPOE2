@@ -13,7 +13,6 @@
       <button class="rbtn active" data-page="home" title="Início"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg></button>
       <button class="rbtn" data-page="market" title="Market Prices"><svg viewBox="0 0 24 24"><path d="M12 3v18M6 21h12M4 7h16M4 7l-2.5 7a3.5 3.5 0 0 0 5 0L4 7zM20 7l-2.5 7a3.5 3.5 0 0 0 5 0L20 7z"/></svg></button>
       <div class="grow"></div>
-      <button class="rbtn" data-page="keys" title="Atalhos"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg></button>
       <button class="rbtn" data-page="options" title="Opções"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
     </nav>
 
@@ -69,40 +68,16 @@
           <p class="muted" id="mk-credit">Preços do poe.ninja (atualizam cerca de 1 vez por hora). Não é afiliado à Grinding Gear Games.</p>
         </section>
 
-        <section class="page" id="page-keys" hidden>
-          <div class="box">
-            <h2>Atalhos</h2>
-            <div class="keyrow">
-              <span class="kname">Price check</span>
-              <button class="keybtn" id="k-price"></button>
-              <button class="reset" data-reset="hotkeyPrice">Padrão</button>
-            </div>
-            <div class="keyrow">
-              <span class="kname">Abrir / fechar menu</span>
-              <button class="keybtn" id="k-menu"></button>
-              <button class="reset" data-reset="hotkeyMenu">Padrão</button>
-            </div>
-            <p class="muted" data-i18n-html="Clique no atalho e aperte a nova combinação (precisa de Ctrl, Alt ou Shift). <kbd>Esc</kbd> cancela.">Clique no atalho e aperte a nova combinação (precisa de Ctrl, Alt ou Shift). <kbd>Esc</kbd> cancela.</p>
-            <p class="note" id="keys-msg"></p>
-          </div>
-        </section>
-
         <section class="page" id="page-options" hidden>
+          <div class="tabs">
+            <button class="tab active" data-tab="general">Geral</button>
+            <button class="tab" data-tab="hotkeys">Atalhos</button>
+            <button class="tab" data-tab="language">Idioma</button>
+          </div>
+          <div class="tabpane" id="tab-general">
           <div class="box">
             <h2>Liga</h2>
             <select id="s-league"></select>
-          </div>
-          <div class="box">
-            <h2>Idioma do overlay</h2>
-            <label>Idioma da interface <select id="s-ui"></select></label>
-            <p class="muted">Menus, botões, avisos e nomes dos itens do Market Prices. O price check segue o idioma do jogo.</p>
-          </div>
-          <div class="box">
-            <h2>Idioma do jogo</h2>
-            <label>Idioma do Path of Exile 2 <select id="s-lang"></select></label>
-            <p class="muted">Deve ser o mesmo idioma do seu Path of Exile 2. Define os itens e os textos do price check (em português usa os dados do trade em português).</p>
-            <button id="test-lang" hidden>Testar trade em português</button>
-            <p class="note" id="lang-msg"></p>
           </div>
           <div class="box">
             <h2>Filtros padrão da pesquisa</h2>
@@ -126,6 +101,38 @@
             <h2>Diagnóstico</h2>
             <p class="muted" id="diag-msg">Se algum status ou mod não for reconhecido, faça um price check e clique abaixo; depois cole o texto no chat.</p>
             <button class="primary" id="copy-diag">Copiar diagnóstico</button>
+          </div>
+          </div>
+          <div class="tabpane" id="tab-hotkeys" hidden>
+            <div class="box">
+            <h2>Atalhos</h2>
+            <div class="keyrow">
+              <span class="kname">Price check</span>
+              <button class="keybtn" id="k-price"></button>
+              <button class="reset" data-reset="hotkeyPrice">Padrão</button>
+            </div>
+            <div class="keyrow">
+              <span class="kname">Abrir / fechar menu</span>
+              <button class="keybtn" id="k-menu"></button>
+              <button class="reset" data-reset="hotkeyMenu">Padrão</button>
+            </div>
+            <p class="muted" data-i18n-html="Clique no atalho e aperte a nova combinação (precisa de Ctrl, Alt ou Shift). <kbd>Esc</kbd> cancela.">Clique no atalho e aperte a nova combinação (precisa de Ctrl, Alt ou Shift). <kbd>Esc</kbd> cancela.</p>
+            <p class="note" id="keys-msg"></p>
+          </div>
+          </div>
+          <div class="tabpane" id="tab-language" hidden>
+          <div class="box">
+            <h2>Idioma do overlay</h2>
+            <label>Idioma da interface <select id="s-ui"></select></label>
+            <p class="muted">Menus, botões, avisos e nomes dos itens do Market Prices. O price check segue o idioma do jogo.</p>
+          </div>
+          <div class="box">
+            <h2>Idioma do jogo</h2>
+            <label>Idioma do Path of Exile 2 <select id="s-lang"></select></label>
+            <p class="muted">Deve ser o mesmo idioma do seu Path of Exile 2. Define os itens e os textos do price check (em português usa os dados do trade em português).</p>
+            <button id="test-lang" hidden>Testar trade em português</button>
+            <p class="note" id="lang-msg"></p>
+          </div>
           </div>
         </section>
       </div>

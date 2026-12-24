@@ -11,7 +11,7 @@ import { initMarket } from "./market-ui.js";
 import { T, Tmsg, uiLang, translateDom, reloadOnUiChange } from "./lib/i18n.js";
 translateDom();
 reloadOnUiChange();
-const titles = { home: T("Início"), market: "Market Prices", keys: T("Atalhos"), options: T("Opções") };
+const titles = { home: T("Início"), market: "Market Prices", options: T("Opções") };
 const market = initMarket({ fetchFn: (url, init) => tauri.http.fetch(url, init), $, nameSources: () => trade.nameSources() });
 let marketLoaded = false;
 document.querySelectorAll(".rbtn").forEach((btn) =>
@@ -58,6 +58,15 @@ tauri.event.listen("click-through", (e) => {
 });
 $("hide").addEventListener("click", () => win.hide());
 $("minimize").addEventListener("click", () => win.minimize());
+
+/* ---------- abas das opções ---------- */
+document.querySelectorAll(".tab").forEach((tab) =>
+  tab.addEventListener("click", () => {
+    cancelRecord();
+    document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t === tab));
+    document.querySelectorAll(".tabpane").forEach((p) => (p.hidden = p.id !== `tab-${tab.dataset.tab}`));
+  })
+);
 
 /* ---------- atalhos ---------- */
 const keyBtn = { hotkeyPrice: $("k-price"), hotkeyMenu: $("k-menu") };

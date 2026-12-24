@@ -14,7 +14,7 @@ export function uiLang() {
 
 const EN = {
   // menu: navegação
-  "Início": "Home", "Atalhos": "Shortcuts", "Opções": "Options", "Favoritos": "Favorites", "PESSOAL": "PERSONAL", "MERCADO": "MARKET",
+  "Início": "Home", "Atalhos": "Hotkeys", "Opções": "Settings", "Geral": "General", "Idioma": "Language", "Favoritos": "Favorites", "PESSOAL": "PERSONAL", "MERCADO": "MARKET",
   "Minimizar": "Minimize", "Fechar (Esc)": "Close (Esc)", "Ocultar (Esc)": "Hide (Esc)", "Versão": "Version",
   "CLICK-THROUGH · Ctrl+Shift+O para interagir": "CLICK-THROUGH · Ctrl+Shift+O to interact",
   "Valor do Divine em Exalted (poe.ninja)": "Divine value in Exalted (poe.ninja)",
@@ -41,7 +41,7 @@ const EN = {
   "Atalho restaurado.": "Shortcut restored.", "Esse atalho já é usado pelo outro comando.": "That shortcut is already used by the other command.", "Atalho salvo.": "Shortcut saved.",
   "Use Ctrl, Alt ou Shift junto com a tecla.": "Use Ctrl, Alt or Shift together with the key.", "Essa tecla não pode ser usada como atalho.": "That key can't be used as a shortcut.",
   "Espaço": "Space",
-  "Outro programa já usa o atalho do {x}. Troque a combinação aqui em Atalhos.": "Another program already uses the {x} shortcut. Change the combination here in Shortcuts.",
+  "Outro programa já usa o atalho do {x}. Troque a combinação aqui em Atalhos.": "Another program already uses the {x} shortcut. Change the combination here in Hotkeys.",
   "price check e menu": "price check and menu", "price check": "price check", "menu": "menu",
   "Os dois atalhos não podem ser iguais.": "The two shortcuts can't be the same.",
   // menu: opções
@@ -81,8 +81,8 @@ const EN = {
   " · busca {a}s + anúncios {b}s": " · search {a}s + listings {b}s", "Liga {l}": "League {l}", "Liga": "League",
   "sem preço": "no price", "Conta": "Account", "Anunciado": "Listed", "Carregar mais ({a} de {b})": "Load more ({a} of {b})",
   "Viajar para o hideout do vendedor (compra direta)": "Travel to the seller's hideout (instant buyout)",
-  "Para viajar ao hideout, entre com sua conta em Opções → Conta do Path of Exile.": "To travel to the hideout, sign in under Options → Path of Exile account.",
-  "O trade não mandou o token de hideout deste anúncio (a sessão pode ter expirado). Atualize a busca ou entre de novo em Opções.": "The trade didn't send a hideout token for this listing (the session may have expired). Refresh the search or sign in again in Options.",
+  "Para viajar ao hideout, entre com sua conta em Opções → Geral → Conta do Path of Exile.": "To travel to the hideout, sign in under Settings → General → Path of Exile account.",
+  "O trade não mandou o token de hideout deste anúncio (a sessão pode ter expirado). Atualize a busca ou entre de novo em Opções.": "The trade didn't send a hideout token for this listing (the session may have expired). Refresh the search or sign in again in Settings.",
   "Pedindo para viajar ao hideout de {n}…": "Requesting travel to {n}'s hideout…", "vendedor": "seller", "Pedido enviado. Confira no jogo.": "Request sent. Check the game.", "Não consegui viajar: {e}": "Couldn't travel: {e}",
   "Sockets de runa: {n}": "Rune sockets: {n}", "Requer: {r}": "Requires: {r}",
   "O trade pediu uma pausa. Espere {s} s.": "The trade asked for a pause. Wait {s} s.",
