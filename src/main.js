@@ -3,8 +3,9 @@ import { buildQuery, shouldAutoSearch, applyQuickSearch } from "./lib/query.js";
 import { createTradeClient, baseTypesFrom, defaultLeague } from "./lib/trade.js";
 import { modText, timeAgo, listingMods, listingFlags, modCountText } from "./lib/format.js";
 import { OPTIONS, getSetting, setSetting, fillSelect, fillLeagueSelect } from "./lib/settings.js";
-import { T, Tmsg, translateDom, reloadOnUiChange } from "./lib/i18n.js";
+import { T, Tmsg, translateDom, reloadOnUiChange, followGameLanguage } from "./lib/i18n.js";
 
+followGameLanguage(); // o price check fala o idioma do jogo
 translateDom();
 reloadOnUiChange();
 

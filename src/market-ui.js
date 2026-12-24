@@ -43,7 +43,7 @@ const WEEK = 7 * 24 * 60 * 60 * 1000;
 let namesP = null;
 /** Mapa de nomes em português (cache de 7 dias); null se não for português ou se falhar. */
 function ptNames(nameSources) {
-  if (getSetting("lang") !== "pt") return Promise.resolve(null);
+  if (getSetting("ui") !== "pt") return Promise.resolve(null);
   return (namesP ||= (async () => {
     try {
       const saved = JSON.parse(localStorage.getItem("market:ptnames") || "null");

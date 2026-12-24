@@ -1,8 +1,15 @@
 // Idioma da interface do overlay (menu + price check). O texto-base está em português;
 // em inglês cada frase é trocada pela tradução deste dicionário (chave = frase em português).
 
+// Cada janela escolhe de onde vem o idioma: o menu usa "Idioma do overlay" (s:ui, padrão pt);
+// o price check usa "Idioma do jogo" (s:lang, padrão en).
+let KEY = "s:ui";
+export function followGameLanguage() { KEY = "s:lang"; }
 export function uiLang() {
-  try { return localStorage.getItem("s:ui") === "en" ? "en" : "pt"; } catch { return "pt"; }
+  try {
+    const v = localStorage.getItem(KEY);
+    return (v || (KEY === "s:lang" ? "en" : "pt")) === "en" ? "en" : "pt";
+  } catch { return KEY === "s:lang" ? "en" : "pt"; }
 }
 
 const EN = {
@@ -39,11 +46,11 @@ const EN = {
   "Os dois atalhos não podem ser iguais.": "The two shortcuts can't be the same.",
   // menu: opções
   "Liga": "League", "Idioma do overlay": "Overlay language", "Idioma da interface": "Interface language",
-  "Idioma dos itens": "Item language", "Idioma do jogo": "Game language",
-  "Deve ser o mesmo idioma do seu Path of Exile 2. Em português (beta) o price check usa os dados do trade em português e o Market Prices mostra os nomes em português.": "Must match your Path of Exile 2 language. In Portuguese (beta) the price check uses the Portuguese trade data and Market Prices shows item names in Portuguese.",
+  "Idioma do Path of Exile 2": "Path of Exile 2 language", "Idioma do jogo": "Game language",
+  "Deve ser o mesmo idioma do seu Path of Exile 2. Define os itens e os textos do price check (em português usa os dados do trade em português).": "Must match your Path of Exile 2 language. Sets the items and texts of the price check (Portuguese uses the Portuguese trade data).",
   "Testar trade em português": "Test Portuguese trade", "Testando…": "Testing…", "Funcionou: {b}": "Worked: {b}",
   "Idioma do jogo alterado. Aperte Testar para conferir o trade em português.": "Game language changed. Press Test to check the Portuguese trade.", "Idioma do jogo alterado para English.": "Game language changed to English.",
-  "Menus, botões e avisos do overlay (menu e price check).": "Overlay menus, buttons and messages (menu and price check).",
+  "Menus, botões, avisos e nomes dos itens do Market Prices. O price check segue o idioma do jogo.": "Menus, buttons, messages and Market Prices item names. The price check follows the game language.",
   "Filtros padrão da pesquisa": "Default search filters", "Moeda do preço": "Price currency", "Status do vendedor": "Seller status", "Anunciado há": "Listed",
   "Também dá para trocar direto na janela do price check; vale para os dois.": "You can also change these in the price check window; it applies to both.",
   "Conta do Path of Exile": "Path of Exile account", "Entrar com a conta": "Sign in", "Sair da conta": "Sign out",
@@ -131,7 +138,7 @@ export function translateDom(root = document) {
   if (t && EN[t.textContent]) t.textContent = EN[t.textContent];
 }
 
-/** Quando o idioma muda numa janela, as outras recarregam. */
+/** Quando o idioma desta janela muda (em outra janela), ela recarrega. */
 export function reloadOnUiChange() {
-  window.addEventListener("storage", (e) => { if (e.key === "s:ui") location.reload(); });
+  window.addEventListener("storage", (e) => { if (e.key === KEY) location.reload(); });
 }
