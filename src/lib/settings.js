@@ -1,8 +1,10 @@
+import { T } from "./i18n.js";
 // Configurações guardadas no localStorage (compartilhado entre o menu e o price check).
 
-export const DEFAULTS = { league: "", lang: "en", status: "online", currency: "any", indexed: "any", hotkeyPrice: "Alt+KeyE", hotkeyMenu: "Ctrl+Shift+Space" };
+export const DEFAULTS = { league: "", lang: "en", ui: "pt", status: "online", currency: "any", indexed: "any", hotkeyPrice: "Alt+KeyE", hotkeyMenu: "Ctrl+Shift+Space" };
 
 export const OPTIONS = {
+  ui: [["pt", "Português"], ["en", "English"]],
   lang: [["en", "English"], ["pt", "Português (beta)"]],
   status: [["online", "Online"], ["securable", "Compra direta"], ["any", "Qualquer"]],
   currency: [["any", "Moeda: todas"], ["exalted", "Exalted"], ["divine", "Divine"], ["chaos", "Chaos"]],
@@ -24,7 +26,7 @@ export function setSetting(key, value) {
 }
 
 export function fillSelect(select, options, current) {
-  select.innerHTML = options.map(([v, label]) => `<option value="${v}">${label}</option>`).join("");
+  select.innerHTML = options.map(([v, label]) => `<option value="${v}">${T(label)}</option>`).join("");
   select.value = current;
 }
 
@@ -45,7 +47,7 @@ export async function fillLeagueSelect(select, trade, defaultLeague) {
 export function comboLabel(combo) {
   return combo
     .split("+")
-    .map((p) => (/^Key[A-Z]$/.test(p) ? p.slice(3) : /^Digit\d$/.test(p) ? p.slice(5) : p === "Space" ? "Espaço" : p))
+    .map((p) => (/^Key[A-Z]$/.test(p) ? p.slice(3) : /^Digit\d$/.test(p) ? p.slice(5) : p === "Space" ? T("Espaço") : p))
     .join(" + ");
 }
 
@@ -60,7 +62,7 @@ export function comboFromEvent(e) {
   if (e.altKey) mods.push("Alt");
   if (e.shiftKey) mods.push("Shift");
   if (e.metaKey) mods.push("Super");
-  if (!mods.length) return { error: "Use Ctrl, Alt ou Shift junto com a tecla." };
-  if (!VALID_CODE.test(e.code)) return { error: "Essa tecla não pode ser usada como atalho." };
+  if (!mods.length) return { error: T("Use Ctrl, Alt ou Shift junto com a tecla.") };
+  if (!VALID_CODE.test(e.code)) return { error: T("Essa tecla não pode ser usada como atalho.") };
   return { combo: [...mods, e.code].join("+") };
 }

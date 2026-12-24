@@ -1,3 +1,4 @@
+import { T } from "./i18n.js";
 // Preços de mercado (poe.ninja, API de economia do PoE2). Respostas em cache para não sobrecarregar o serviço.
 
 const BASE = "https://poe.ninja/poe2/api/economy";
@@ -134,8 +135,8 @@ export function createMarketClient(fetchFn, storage) {
       if (saved && Date.now() - saved.t < ttl) return { data: saved.data, t: saved.t };
     } catch {}
     const res = await fetchFn(url, { headers: { "User-Agent": UA, Accept: "application/json" } });
-    if (res.status === 429) throw new Error("O poe.ninja pediu uma pausa. Tente de novo em alguns minutos.");
-    if (!res.ok) throw new Error(`O poe.ninja respondeu HTTP ${res.status}.`);
+    if (res.status === 429) throw new Error(T("O poe.ninja pediu uma pausa. Tente de novo em alguns minutos."));
+    if (!res.ok) throw new Error(T("O poe.ninja respondeu HTTP {s}.", { s: res.status }));
     const data = await res.json();
     const t = Date.now();
     try { storage.setItem(key, JSON.stringify({ t, data })); } catch {}

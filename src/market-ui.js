@@ -1,5 +1,6 @@
 import { MARKET_TYPES, createMarketClient, formatPrice, formatNum, formatChange, sortRows, iconUrl } from "./lib/market.js";
 import { getSetting } from "./lib/settings.js";
+import { T, uiLang } from "./lib/i18n.js";
 import { buildNameMap, translateRow } from "./lib/names.js";
 
 const FAV_KEY = "market:favs";
@@ -107,7 +108,7 @@ export function initMarket({ fetchFn, $, nameSources }) {
       if (!(r.exalted > 0)) return;
       const ic = (k) => (r.icons[k] ? `<img src="${esc(r.icons[k])}" alt="" />` : "");
       $("rate").innerHTML = `1 ${ic("divine")} <span class="eq">↔</span> ${esc(formatNum(1 / r.exalted))} ${ic("exalted")}`;
-      $("rate").title = "Valor do Divine em Exalted (poe.ninja)";
+      $("rate").title = T("Valor do Divine em Exalted (poe.ninja)");
       $("rate").hidden = false;
     } catch {}
   }
@@ -146,7 +147,7 @@ export function initMarket({ fetchFn, $, nameSources }) {
   }
 
   function timeText(t) {
-    return new Date(t).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+    return new Date(t).toLocaleTimeString(uiLang() === "en" ? "en-GB" : "pt-BR", { hour: "2-digit", minute: "2-digit" });
   }
 
   const img = (src) => (src ? `<img src="${esc(src)}" alt="" />` : "");
@@ -168,7 +169,7 @@ export function initMarket({ fetchFn, $, nameSources }) {
       <td class="c-price">${priceHtml(r)}</td>
       <td class="c-vol">${esc(formatNum(refs && refs.chaos > 0 ? r.volume / refs.chaos : r.volume))}</td>
       <td class="c-his">${sparkSvg(r.spark, ch)}<span class="${cls}">${esc(formatChange(ch))}</span></td>
-      <td class="c-act"><button class="star${on ? " on" : ""}" title="Favoritar">${on ? "★" : "☆"}</button></td></tr>`;
+      <td class="c-act"><button class="star${on ? " on" : ""}" title="${T("Favoritar")}">${on ? "★" : "☆"}</button></td></tr>`;
   }
 
   function renderTable() {
@@ -176,14 +177,14 @@ export function initMarket({ fetchFn, $, nameSources }) {
     let rows = rowsNow.filter((r) => !q || r.name.toLowerCase().includes(q));
     rows = sortRows(rows, sort.key, sort.dir);
     const arrow = (k) => (sort.key === k ? (sort.dir < 0 ? " ▾" : " ▴") : "");
-    const body = rows.length ? rows.map((r) => rowHtml(r, current)).join("") : `<tr><td colspan="5" class="empty">Nenhum item.</td></tr>`;
+    const body = rows.length ? rows.map((r) => rowHtml(r, current)).join("") : `<tr><td colspan="5" class="empty">${T("Nenhum item.")}</td></tr>`;
     $("mk-table").innerHTML = `<table class="mk"><thead><tr>
-      <th class="c-item" data-sort="name">Item${arrow("name")}</th><th class="c-price" data-sort="price">Preço${arrow("price")}</th>
-      <th class="c-vol" data-sort="volume">Volume 24h${arrow("volume")}</th><th class="c-his" data-sort="change">Histórico${arrow("change")}</th><th class="c-act"></th></tr></thead><tbody>${body}</tbody></table>`;
+      <th class="c-item" data-sort="name">${T("Item")}${arrow("name")}</th><th class="c-price" data-sort="price">${T("Preço")}${arrow("price")}</th>
+      <th class="c-vol" data-sort="volume">${T("Volume 24h")}${arrow("volume")}</th><th class="c-his" data-sort="change">${T("Histórico")}${arrow("change")}</th><th class="c-act"></th></tr></thead><tbody>${body}</tbody></table>`;
   }
 
   async function load(type) {
-    $("mk-table").innerHTML = `<p class="muted" style="padding:14px">Carregando…</p>`;
+    $("mk-table").innerHTML = `<p class="muted" style="padding:14px">${T("Carregando…")}</p>`;
     const league = await getLeague();
     const [ov] = await Promise.all([client.overview(league, type), getRefs().catch(() => null)]);
     return { league, ov };
@@ -193,7 +194,7 @@ export function initMarket({ fetchFn, $, nameSources }) {
     current = type;
     setActive();
     const isFav = type === "__fav";
-    $("mk-title").textContent = isFav ? "Favoritos" : (MARKET_TYPES.find((t) => t[0] === type) || [, type])[1];
+    $("mk-title").textContent = isFav ? T("Favoritos") : (MARKET_TYPES.find((t) => t[0] === type) || [, type])[1];
     $("mk-sub").textContent = "";
     $("mk-q").value = "";
     try {
@@ -203,14 +204,14 @@ export function initMarket({ fetchFn, $, nameSources }) {
         rememberIcon(type, ov.rows);
         fillIcons();
         primaryNow = { icon: ov.primaryIcon };
-        $("mk-sub").textContent = `7d · ${league} · atualizado ${timeText(ov.updated)}`;
+        $("mk-sub").textContent = T("7d · {l} · atualizado {t}", { l: league, t: timeText(ov.updated) });
         renderTable();
         return;
       }
       const wanted = [...new Set([...favs].map((k) => k.split("|")[0]))];
       if (!wanted.length) {
         rowsNow = [];
-        $("mk-table").innerHTML = `<p class="muted" style="padding:14px">Nenhum favorito ainda. Clique na estrela de um item.</p>`;
+        $("mk-table").innerHTML = `<p class="muted" style="padding:14px">${T("Nenhum favorito ainda. Clique na estrela de um item.")}</p>`;
         return;
       }
       const league = await getLeague();
@@ -222,7 +223,7 @@ export function initMarket({ fetchFn, $, nameSources }) {
         for (const r of ov.rows) if (favs.has(favKey(t, r.id))) all.push({ ...r, type: t });
       }
       rowsNow = all;
-      $("mk-sub").textContent = `7d · ${league}`;
+      $("mk-sub").textContent = T("7d · {l}", { l: league });
       renderTable();
     } catch (e) {
       $("mk-table").innerHTML = `<p class="err" style="padding:14px">${esc(e.message || e)}</p>`;
@@ -255,7 +256,7 @@ export function initMarket({ fetchFn, $, nameSources }) {
   async function home() {
     const league = await getLeague().catch(() => null);
     if (!league) {
-      $("home-up").innerHTML = $("home-down").innerHTML = `<p class="muted">Sem conexão com o poe.ninja.</p>`;
+      $("home-up").innerHTML = $("home-down").innerHTML = `<p class="muted">${T("Sem conexão com o poe.ninja.")}</p>`;
       return;
     }
     await getRefs().catch(() => null);
@@ -269,7 +270,7 @@ export function initMarket({ fetchFn, $, nameSources }) {
         primaryNow = { icon: ov.primaryIcon };
         for (const r of ov.rows) if (ids.includes(r.id)) out.push({ ...r, icon: r.icon, _p: priceHtml(r) });
       }
-      $("home-favs").innerHTML = out.length ? out.slice(0, 8).map((r) => mini(r, r._p)).join("") : `<p class="muted">Marque itens na página Market Prices.</p>`;
+      $("home-favs").innerHTML = out.length ? out.slice(0, 8).map((r) => mini(r, r._p)).join("") : `<p class="muted">${T("Marque itens na página Market Prices.")}</p>`;
     } catch {}
     // só itens que valem divines (>= 1 div) e com negociação relevante
     try {
@@ -281,7 +282,7 @@ export function initMarket({ fetchFn, $, nameSources }) {
         for (const r of ov.rows) if (r.price >= 1 && r.change != null && r.volume >= 10) all.push({ ...r, _p: priceHtml(r) });
       }
       const sorted = sortRows(all, "change", -1);
-      const empty = `<p class="muted">Sem dados.</p>`;
+      const empty = `<p class="muted">${T("Sem dados.")}</p>`;
       $("home-up").innerHTML = sorted.filter((r) => r.change > 0).slice(0, 5).map((r) => mini(r, r._p)).join("") || empty;
       $("home-down").innerHTML = sorted.filter((r) => r.change < 0).slice(-5).reverse().map((r) => mini(r, r._p)).join("") || empty;
     } catch (e) {

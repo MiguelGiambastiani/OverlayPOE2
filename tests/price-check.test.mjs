@@ -538,3 +538,15 @@ test("nomes em português para o Market Prices", () => {
   assert.equal(translateRow({ name: "Outro", icon: "https://a/b/divineorb.webp" }, map).name, "Orbe Divino");
   assert.equal(translateRow({ name: "Nada", icon: "" }, map).name, "Nada");
 });
+
+import { T, Tmsg } from "../src/lib/i18n.js";
+test("interface em português por padrão e em inglês quando s:ui=en", () => {
+  assert.equal(T("Pesquisando…"), "Pesquisando…");
+  globalThis.localStorage = { getItem: (k) => (k === "s:ui" ? "en" : null) };
+  try {
+    assert.equal(T("Pesquisando…"), "Searching…");
+    assert.equal(T("{n} min atrás", { n: 5 }), "5 min ago");
+    assert.equal(Tmsg("Erro ao procurar atualização: x"), "Error checking for updates: x");
+    assert.equal(T("frase sem tradução"), "frase sem tradução");
+  } finally { delete globalThis.localStorage; }
+});

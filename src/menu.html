@@ -42,7 +42,7 @@
           </div>
           <div class="box">
             <h2>Overlay ativo</h2>
-            <p class="muted">Deixe o Path of Exile 2 em <b>Janela sem bordas</b> (Windowed Fullscreen) para o overlay aparecer por cima do jogo.</p>
+            <p class="muted" data-i18n-html="Deixe o Path of Exile 2 em <b>Janela sem bordas</b> (Windowed Fullscreen) para o overlay aparecer por cima do jogo.">Deixe o Path of Exile 2 em <b>Janela sem bordas</b> (Windowed Fullscreen) para o overlay aparecer por cima do jogo.</p>
             <table class="keys">
               <tr><td id="home-price"></td><td>Price check do item sob o mouse</td></tr>
               <tr><td id="home-menu"></td><td>Abrir / fechar este menu</td></tr>
@@ -82,7 +82,7 @@
               <button class="keybtn" id="k-menu"></button>
               <button class="reset" data-reset="hotkeyMenu">Padrão</button>
             </div>
-            <p class="muted">Clique no atalho e aperte a nova combinação (precisa de Ctrl, Alt ou Shift). <kbd>Esc</kbd> cancela.</p>
+            <p class="muted" data-i18n-html="Clique no atalho e aperte a nova combinação (precisa de Ctrl, Alt ou Shift). <kbd>Esc</kbd> cancela.">Clique no atalho e aperte a nova combinação (precisa de Ctrl, Alt ou Shift). <kbd>Esc</kbd> cancela.</p>
             <p class="note" id="keys-msg"></p>
           </div>
         </section>
@@ -93,9 +93,14 @@
             <select id="s-league"></select>
           </div>
           <div class="box">
+            <h2>Idioma do overlay</h2>
+            <label>Idioma da interface <select id="s-ui"></select></label>
+            <p class="muted">Menus, botões e avisos do overlay (menu e price check).</p>
+          </div>
+          <div class="box">
             <h2>Idioma dos itens</h2>
             <label>Idioma do jogo <select id="s-lang"></select></label>
-            <p class="muted">Deve ser o mesmo idioma do seu Path of Exile 2. Em português (beta) o price check usa os dados do trade em português.</p>
+            <p class="muted">Deve ser o mesmo idioma do seu Path of Exile 2. Em português (beta) o price check usa os dados do trade em português e o Market Prices mostra os nomes em português.</p>
             <button id="test-lang" hidden>Testar trade em português</button>
             <p class="note" id="lang-msg"></p>
           </div>

@@ -1,3 +1,4 @@
+import { T } from "./i18n.js";
 import { cleanMarkup } from "./parser.js";
 
 /** Texto de um mod vindo da API: aceita string ou objeto (o formato já variou). */
@@ -17,11 +18,11 @@ export function timeAgo(iso, now = Date.now()) {
   const t = Date.parse(iso);
   if (Number.isNaN(t)) return "";
   const min = Math.max(0, Math.round((now - t) / 60000));
-  if (min < 1) return "agora";
-  if (min < 60) return `${min} min atrás`;
+  if (min < 1) return T("agora");
+  if (min < 60) return T("{n} min atrás", { n: min });
   const h = Math.round(min / 60);
-  if (h < 24) return `${h}h atrás`;
-  return `${Math.round(h / 24)}d atrás`;
+  if (h < 24) return T("{n}h atrás", { n: h });
+  return T("{n}d atrás", { n: Math.round(h / 24) });
 }
 
 /** Grupos de mods de um anúncio, na ordem em que o jogo mostra. */
@@ -80,11 +81,11 @@ export function listingFlags(item) {
   const out = [];
   const socks = Array.isArray(it.sockets) ? it.sockets.length : 0;
   if (socks) out.push({ key: "sock", text: `◇${socks}`, title: `${socks} sockets` });
-  if (it.corrupted) out.push({ key: "corrupted", text: "C", title: "Corrompido" });
-  if (it.duplicated) out.push({ key: "mirrored", text: "E", title: "Espelhado" });
-  if (it.fractured || kinds.has("fractured")) out.push({ key: "fractured", text: "F", title: "Tem mod fractured" });
-  if (it.desecrated || kinds.has("desecrated")) out.push({ key: "desecrated", text: "D", title: "Tem mod desecrated" });
-  if (kinds.has("crafted")) out.push({ key: "crafted", text: "Cr", title: "Tem mod crafted" });
+  if (it.corrupted) out.push({ key: "corrupted", text: "C", title: T("Corrompido") });
+  if (it.duplicated) out.push({ key: "mirrored", text: "E", title: T("Espelhado") });
+  if (it.fractured || kinds.has("fractured")) out.push({ key: "fractured", text: "F", title: T("Tem mod fractured") });
+  if (it.desecrated || kinds.has("desecrated")) out.push({ key: "desecrated", text: "D", title: T("Tem mod desecrated") });
+  if (kinds.has("crafted")) out.push({ key: "crafted", text: "Cr", title: T("Tem mod crafted") });
   return out;
 }
 
@@ -105,7 +106,7 @@ export function modCountText(rows) {
   if (!list.length) return "";
   const p = list.filter((r) => r.affix === "P").length;
   const s = list.filter((r) => r.affix === "S").length;
-  let t = `${list.length} ${list.length === 1 ? "modificador" : "modificadores"}`;
-  if (p + s === list.length) t += ` · ${p} ${p === 1 ? "prefixo" : "prefixos"} · ${s} ${s === 1 ? "sufixo" : "sufixos"}`;
+  let t = T(list.length === 1 ? "{n} modificador" : "{n} modificadores", { n: list.length });
+  if (p + s === list.length) t += ` · ${p} ${T(p === 1 ? "prefixo" : "prefixos")} · ${s} ${T(s === 1 ? "sufixo" : "sufixos")}`;
   return t;
 }

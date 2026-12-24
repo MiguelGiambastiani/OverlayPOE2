@@ -3,6 +3,10 @@ import { buildQuery, shouldAutoSearch, applyQuickSearch } from "./lib/query.js";
 import { createTradeClient, baseTypesFrom, defaultLeague } from "./lib/trade.js";
 import { modText, timeAgo, listingMods, listingFlags, modCountText } from "./lib/format.js";
 import { OPTIONS, getSetting, setSetting, fillSelect, fillLeagueSelect } from "./lib/settings.js";
+import { T, Tmsg, translateDom, reloadOnUiChange } from "./lib/i18n.js";
+
+translateDom();
+reloadOnUiChange();
 
 const tauri = window.__TAURI__;
 const win = tauri.window.getCurrentWindow();
@@ -38,7 +42,7 @@ new ResizeObserver(() => {
 /* ---------- dados do trade ---------- */
 async function loadData() {
   if (data && data.lang === getSetting("lang")) return data;
-  setStatus("Carregando dados do trade…");
+  setStatus(T("Carregando dados do trade…"));
   const [stats, items, filters] = await Promise.all([
     trade.stats(),
     trade.items(),
@@ -85,7 +89,7 @@ async function runPriceCheck() {
   } catch {}
   if (!item) {
     // Nada copiado (mouse fora de um item): não abre a janela. Se já estava aberta, só avisa.
-    setStatus("Nenhum item copiado. Passe o mouse sobre o item e use o atalho.");
+    setStatus(T("Nenhum item copiado. Passe o mouse sobre o item e use o atalho."));
     return;
   }
 
@@ -108,7 +112,7 @@ async function runPriceCheck() {
   } catch (e) {
     state.mods = [];
     state.props = matchProps(item.props, { byLabel: new Map(), categories: new Map() });
-    setStatus(`Não consegui carregar os dados do trade: ${e.message}`);
+    setStatus(T("Não consegui carregar os dados do trade: {e}", { e: Tmsg(e.message) }));
   }
   state.item = item;
   addHeadProps(item);
@@ -141,7 +145,7 @@ function renderCard() {
   if (canToggle) {
     pb.className = `plate-base tog ${state.anyBase ? "off" : "on"}`;
     pb.innerHTML = `<span class="bchk">${state.anyBase ? "" : "✔"}</span>${esc(shownBase)}`;
-    pb.title = state.anyBase ? "Desmarcado: pesquisa qualquer item dessa categoria. Clique para pesquisar só esta base." : "Marcado: pesquisa só esta base. Clique para pesquisar toda a categoria.";
+    pb.title = T(state.anyBase ? "Desmarcado: pesquisa qualquer item dessa categoria. Clique para pesquisar só esta base." : "Marcado: pesquisa só esta base. Clique para pesquisar toda a categoria.");
   } else {
     pb.className = "plate-base";
     pb.textContent = it.name !== shownBase ? shownBase : "";
@@ -152,10 +156,10 @@ function renderCard() {
   $("modcount").hidden = !mc;
   const br = $("broad");
   br.hidden = !mc;
-  br.innerHTML = `<span class="bchk">${state.broad ? "✔" : ""}</span>Busca ampla (−10%)`;
+  br.innerHTML = `<span class="bchk">${state.broad ? "✔" : ""}</span>${T("Busca ampla (−10%)")}`;
   br.className = `broad tog ${state.broad ? "on" : "off"}`;
-  br.title = "Aceita valores até 10% menores nos modificadores marcados, para achar anúncios parecidos.";
-  const flags = [it.corrupted ? `<span class="flag corrupted">Corrompido</span>` : "", it.mirrored ? `<span class="flag mirrored">Espelhado</span>` : ""].join("");
+  br.title = T("Aceita valores até 10% menores nos modificadores marcados, para achar anúncios parecidos.");
+  const flags = [it.corrupted ? `<span class="flag corrupted">${T("Corrompido")}</span>` : "", it.mirrored ? `<span class="flag mirrored">${T("Espelhado")}</span>` : ""].join("");
   $("flags").innerHTML = flags;
   $("flags").hidden = !flags;
   renderLines();
@@ -182,13 +186,13 @@ function renderLines() {
   const rest = [];
   state.props.forEach((p, i) => (HEAD_LABELS.has(p.label) && !isWaystoneItem(it) ? (head[p.label] = [p, i]) : rest.push([p, i])));
   const propCell = ([p, i], full) => {
-    const end = p.enabled && p.min !== null ? `<input class="min" type="number" data-pmin="${i}" value="${p.min}" title="Valor mínimo" />` : "";
-    const title = p.filterId ? "Clique para pesquisar por este status" : "O trade não tem filtro para este status";
+    const end = p.enabled && p.min !== null ? `<input class="min" type="number" data-pmin="${i}" value="${p.min}" title="${T("Valor mínimo")}" />` : "";
+    const title = T(p.filterId ? "Clique para pesquisar por este status" : "O trade não tem filtro para este status");
     return `<div class="line k-prop hc${full ? " full" : ""}${p.filterId ? " can" : ""}${p.enabled ? " on" : ""}" data-p="${i}" title="${title}"><span class="lt">${esc(p.text)}</span><span class="lend">${end}</span></div>`;
   };
   const rarityOk = ["Rare", "Magic", "Normal"].includes(it.rarity) && it.ilvl !== null;
   const rarityCell = rarityOk
-    ? `<div class="line k-prop hc can${isWaystoneItem(it) ? " full rar-c" : ""}${state.rarityOn ? " on" : ""}" data-rar="1" title="Marcado: só ${esc(it.rarity)}. Desmarcado: qualquer raridade que não seja única."><span class="lt">Rarity: ${esc(it.rarity)}</span><span class="lend"></span></div>`
+    ? `<div class="line k-prop hc can${isWaystoneItem(it) ? " full rar-c" : ""}${state.rarityOn ? " on" : ""}" data-rar="1" title="${esc(T("Marcado: só {r}. Desmarcado: qualquer raridade que não seja única.", { r: it.rarity }))}"><span class="lt">Rarity: ${esc(it.rarity)}</span><span class="lend"></span></div>`
     : "";
   const left = [rarityCell, head.Quality && propCell(head.Quality)].filter(Boolean);
   const right = [head["Requires Level"] && propCell(head["Requires Level"]), head["Item Level"] && propCell(head["Item Level"])].filter(Boolean);
@@ -211,13 +215,13 @@ function renderLines() {
       const off = m.asNormal ? " off" : "";
       const name = KIND_NAME[m.kind];
       const title = m.normalId
-        ? (m.asNormal ? `${name}: pesquisando como mod normal. Clique para pesquisar só ${name}.` : `${name}: clique para pesquisar como mod normal (qualquer um).`)
+        ? (m.asNormal ? T("{n}: pesquisando como mod normal. Clique para pesquisar só {n}.", { n: name }) : T("{n}: clique para pesquisar como mod normal (qualquer um).", { n: name }))
         : name;
       badge = `<span class="kb k-${m.kind}${tog}${off}" data-toggle="${i}" title="${esc(title)}">${KIND_TAG[m.kind]}</span>`;
     }
     const roll = m.range ? `Roll ${fmt(m.range[0])}–${fmt(m.range[1])}` : "";
     const end = m.enabled && m.min !== null
-      ? `<input class="min" type="number" data-min="${i}" value="${m.min}" title="Valor mínimo. ${roll}" />`
+      ? `<input class="min" type="number" data-min="${i}" value="${m.min}" title="${esc(T("Valor mínimo. {r}", { r: roll }))}" />`
       : m.range ? `<span class="rng">${fmt(m.range[0])}–${fmt(m.range[1])}</span>` : "";
     html += `<div class="line k-${esc(m.kind)}${m.statId ? " can" : ""}${m.enabled ? " on" : ""}" data-i="${i}"><span class="lside">${tier}${badge}</span><span class="lt">${esc(m.text)}</span><span class="lend">${end}</span></div>`;
   });
@@ -292,34 +296,34 @@ el.search.addEventListener("click", () => { clearTimeout(timer); runSearch(); })
 async function runSearch() {
   if (!state.item) return;
   const now = Date.now();
-  if (now < blockedUntil) return setStatus(`O trade pediu uma pausa. Espere ${Math.ceil((blockedUntil - now) / 1000)} s.`);
+  if (now < blockedUntil) return setStatus(T("O trade pediu uma pausa. Espere {s} s.", { s: Math.ceil((blockedUntil - now) / 1000) }));
   if (now - lastSearch < 1500) return; // evita pesquisas coladas (clique duplo)
   lastSearch = now;
   const my = ++state.token;
   let timing = "";
   el.results.hidden = false;
-  el.results.innerHTML = `<div class="msg">Pesquisando…</div>`;
-  setStatus("Pesquisando no trade…");
+  el.results.innerHTML = `<div class="msg">${T("Pesquisando…")}</div>`;
+  setStatus(T("Pesquisando no trade…"));
   try {
     const body = buildQuery(state.item, state.mods, { status: getSetting("status"), currency: getSetting("currency"), indexed: getSetting("indexed"), anyBase: state.anyBase, rarityOn: state.rarityOn, broad: state.broad }, state.props);
     const league = el.league.value || "Standard";
     const t0 = performance.now();
     const res = await trade.search(league, body);
     const t1 = performance.now();
-    if (my === state.token) el.results.innerHTML = `<div class="msg">${esc(res.total || 0)} resultados. Carregando anúncios…</div>`;
+    if (my === state.token) el.results.innerHTML = `<div class="msg">${esc(T("{n} resultados. Carregando anúncios…", { n: res.total || 0 }))}</div>`;
     const first = await trade.listings(res.id, (res.result || []).slice(0, 10));
     const t2 = performance.now();
-    timing = ` · busca ${((t1 - t0) / 1000).toFixed(1)}s + anúncios ${((t2 - t1) / 1000).toFixed(1)}s`;
+    timing = T(" · busca {a}s + anúncios {b}s", { a: ((t1 - t0) / 1000).toFixed(1), b: ((t2 - t1) / 1000).toFixed(1) });
     if (my !== state.token) return; // uma pesquisa mais nova já começou
     Object.assign(state, { searchId: res.id, ids: res.result || [], listings: first, total: res.total || 0 });
     saveDiag(body, res);
     renderResults();
-    setStatus(`Liga ${league}${timing}`);
+    setStatus(T("Liga {l}", { l: league }) + timing);
   } catch (e) {
     if (my !== state.token) return;
-    el.results.innerHTML = `<div class="msg">${esc(e.message)}</div>`;
+    el.results.innerHTML = `<div class="msg">${esc(Tmsg(e.message))}</div>`;
     if (e.retryAfter) blockedUntil = Date.now() + e.retryAfter * 1000;
-    setStatus("Falha na pesquisa.");
+    setStatus(T("Falha na pesquisa."));
   }
 }
 
@@ -330,7 +334,7 @@ async function loadMore() {
     state.listings = state.listings.concat(await trade.listings(state.searchId, next));
     renderResults();
   } catch (e) {
-    setStatus(e.message);
+    setStatus(Tmsg(e.message));
   }
 }
 
@@ -338,22 +342,22 @@ const CUR = { exalted: "ex", divine: "div", chaos: "chaos", mirror: "mirror", an
 
 function renderResults() {
   if (!state.listings.length) {
-    el.results.innerHTML = `<div class="msg">Nenhum resultado com esses filtros.</div>`;
+    el.results.innerHTML = `<div class="msg">${T("Nenhum resultado com esses filtros.")}</div>`;
     return;
   }
   const rows = state.listings
     .map((e, i) => {
       const p = e.listing?.price;
-      const price = p ? `${esc(p.amount)} ${esc(CUR[p.currency] || p.currency)}` : "sem preço";
+      const price = p ? `${esc(p.amount)} ${esc(CUR[p.currency] || p.currency)}` : T("sem preço");
       const acc = e.listing?.account?.name || "";
       const marks = listingFlags(e.item).map((f) => `<span class="mk ${f.key}" title="${f.title}">${f.text}</span>`).join("");
-      return `<tr data-i="${i}"><td class="c-pr ${esc(p?.currency || "")}">${price}</td><td class="c-lv">${e.item?.ilvl ?? ""}</td><td class="c-fl">${marks}</td><td class="c-ac">${esc(acc)}</td><td class="c-tm">${esc(timeAgo(e.listing?.indexed))}</td><td class="c-go">${e.listing?.fee != null ? `<button class="go" data-go="${i}" title="Viajar para o hideout do vendedor (compra direta)">⌂</button>` : ""}</td></tr>`;
+      return `<tr data-i="${i}"><td class="c-pr ${esc(p?.currency || "")}">${price}</td><td class="c-lv">${e.item?.ilvl ?? ""}</td><td class="c-fl">${marks}</td><td class="c-ac">${esc(acc)}</td><td class="c-tm">${esc(timeAgo(e.listing?.indexed))}</td><td class="c-go">${e.listing?.fee != null ? `<button class="go" data-go="${i}" title="${T("Viajar para o hideout do vendedor (compra direta)")}">⌂</button>` : ""}</td></tr>`;
     })
     .join("");
-  const more = state.ids.length > state.listings.length ? `<button class="more" id="more">Carregar mais (${state.listings.length} de ${state.ids.length})</button>` : "";
+  const more = state.ids.length > state.listings.length ? `<button class="more" id="more">${T("Carregar mais ({a} de {b})", { a: state.listings.length, b: state.ids.length })}</button>` : "";
   el.results.innerHTML =
-    `<div class="msg">${esc(state.total)} resultados</div>` +
-    `<table class="res"><thead><tr><th class="c-pr">Preço</th><th class="c-lv">iLvl</th><th class="c-fl"></th><th>Conta</th><th class="c-tm" style="text-align:right">Anunciado</th><th class="c-go"></th></tr></thead><tbody>${rows}</tbody></table>` +
+    `<div class="msg">${esc(T("{n} resultados", { n: state.total }))}</div>` +
+    `<table class="res"><thead><tr><th class="c-pr">${T("Preço")}</th><th class="c-lv">iLvl</th><th class="c-fl"></th><th>${T("Conta")}</th><th class="c-tm" style="text-align:right">${T("Anunciado")}</th><th class="c-go"></th></tr></thead><tbody>${rows}</tbody></table>` +
     more;
 }
 el.results.addEventListener("click", async (e) => {
@@ -362,15 +366,15 @@ el.results.addEventListener("click", async (e) => {
   if (!btn) return;
   const entry = state.listings[Number(btn.dataset.go)];
   const token = entry?.listing?.hideout_token;
-  if (!trade.hasSession()) return setStatus("Para viajar ao hideout, entre com sua conta em Opções → Conta do Path of Exile.");
-  if (!token) return setStatus("O trade não mandou o token de hideout deste anúncio (a sessão pode ter expirado). Atualize a busca ou entre de novo em Opções.");
+  if (!trade.hasSession()) return setStatus(T("Para viajar ao hideout, entre com sua conta em Opções → Conta do Path of Exile."));
+  if (!token) return setStatus(T("O trade não mandou o token de hideout deste anúncio (a sessão pode ter expirado). Atualize a busca ou entre de novo em Opções."));
   btn.disabled = true;
-  setStatus(`Pedindo para viajar ao hideout de ${entry.listing.account?.name || "vendedor"}…`);
+  setStatus(T("Pedindo para viajar ao hideout de {n}…", { n: entry.listing.account?.name || T("vendedor") }));
   try {
     await trade.hideout(token, el.league.value || "Standard", state.searchId);
-    setStatus("Pedido enviado. Confira no jogo.");
+    setStatus(T("Pedido enviado. Confira no jogo."));
   } catch (err) {
-    setStatus(`Não consegui viajar: ${err.message}`);
+    setStatus(T("Não consegui viajar: {e}", { e: Tmsg(err.message) }));
   } finally {
     btn.disabled = false;
   }
@@ -388,18 +392,18 @@ function tipHtml(entry) {
   const modsHtml = listingMods(it).map((m) => `<div class="m mod-${m.kind}">${KIND_TAG[m.kind] ? `<span class="kb k-${m.kind}">${KIND_TAG[m.kind]}</span> ` : ""}${esc(m.text)}</div>`).join("");
   const props = (it.properties || []).map((p) => `<div class="prop">${esc(fillValues(cleanMarkup(p.name || ""), p.values, p.displayMode))}</div>`).join("");
   const reqs = (it.requirements || []).map((p) => esc(fillValues(cleanMarkup(p.name || ""), p.values, p.displayMode))).join(", ");
-  const socks = Array.isArray(it.sockets) && it.sockets.length ? `<div class="req">Sockets de runa: ${it.sockets.length}</div>` : "";
+  const socks = Array.isArray(it.sockets) && it.sockets.length ? `<div class="req">${T("Sockets de runa: {n}", { n: it.sockets.length })}</div>` : "";
   const mcount = modCountText(listingMods(it));
   const parts = [
     props,
-    reqs ? `<div class="req">Requer: ${reqs}</div>` : "",
+    reqs ? `<div class="req">${T("Requer: {r}", { r: reqs })}</div>` : "",
     socks,
     modsHtml,
     mcount ? `<div class="modcount">${esc(mcount)}</div>` : "",
   ].filter(Boolean);
   const p = entry.listing?.price;
   const seller = entry.listing?.account?.name ? `${esc(entry.listing.account.name)}${p ? ` · ${esc(p.amount)} ${esc(CUR[p.currency] || p.currency)}` : ""}` : "";
-  const states = [it.corrupted ? `<div class="corrupt">Corrompido</div>` : "", it.duplicated ? `<div class="mirror">Espelhado</div>` : ""].join("");
+  const states = [it.corrupted ? `<div class="corrupt">${T("Corrompido")}</div>` : "", it.duplicated ? `<div class="mirror">${T("Espelhado")}</div>` : ""].join("");
   return `<div class="tn rarity-${esc(it.rarity || "Normal")}">${esc(cleanMarkup(it.name || it.typeLine || ""))}</div>` +
     (it.name ? `<div class="tb">${esc(cleanMarkup(it.typeLine || ""))}</div>` : "") +
     parts.map((x) => `<div class="tsep"></div>${x}`).join("") +
@@ -417,10 +421,10 @@ el.results.addEventListener("mouseleave", () => { el.tip.hidden = true; });
 
 /* ---------- eventos gerais ---------- */
 tauri.app.getVersion().then((v) => { $("version").textContent = `v${v}`; });
-tauri.event.listen("update-status", (e) => setStatus(e.payload));
+tauri.event.listen("update-status", (e) => setStatus(Tmsg(e.payload)));
 tauri.event.listen("price-check", () => { runPriceCheck(); });
 $("hide").addEventListener("click", () => win.hide());
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") win.hide(); });
 
 loadFilters();
-fillLeagueSelect(el.league, trade, defaultLeague).then(() => setStatus("Pronto."));
+fillLeagueSelect(el.league, trade, defaultLeague).then(() => setStatus(T("Pronto.")));

@@ -1,3 +1,4 @@
+import { T } from "./i18n.js";
 // Cliente da API de trade do PoE2. O fetch é injetado (o do Tauri, que não sofre com CORS).
 
 const BASE = "https://www.pathofexile.com/api/trade2";
@@ -27,7 +28,7 @@ export function createTradeClient(fetchFn, storage, opts = {}) {
     const res = await fetchFn(url, { ...init, headers: { ...headers, ...sessionHeaders(), ...(init.headers || {}) } });
     if (res.status === 429) {
       const wait = res.headers.get("retry-after");
-      const err = new Error(`Muitas consultas ao trade. Espere ${wait || "alguns"} s e tente de novo.`);
+      const err = new Error(T("Muitas consultas ao trade. Espere {w} s e tente de novo.", { w: wait || T("alguns") }));
       if (Number(wait) > 0) err.retryAfter = Number(wait);
       throw err;
     }
@@ -42,7 +43,7 @@ export function createTradeClient(fetchFn, storage, opts = {}) {
           why = raw ? ` ${raw.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 120)}` : "";
         }
       } catch {}
-      throw new Error(`O trade respondeu HTTP ${res.status}.${why}`);
+      throw new Error(T("O trade respondeu HTTP {s}.{w}", { s: res.status, w: why }));
     }
     return res.json();
   }
@@ -55,7 +56,7 @@ export function createTradeClient(fetchFn, storage, opts = {}) {
   /** Teste do botão em Opções. */
   async function probePt() {
     const res = await fetchFn(`${PT_BASE}/data/leagues`, { headers });
-    if (!res.ok) throw new Error(`O trade em português respondeu HTTP ${res.status}.`);
+    if (!res.ok) throw new Error(T("O trade em português respondeu HTTP {s}.", { s: res.status }));
     return { base: PT_BASE, tried: [`${PT_BASE} → ok`] };
   }
 

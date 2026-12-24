@@ -1,3 +1,4 @@
+import { T } from "./i18n.js";
 // Monta a busca do trade do PoE2 e formata os resultados.
 
 const EQUIPMENT_RARITIES = new Set(["Rare", "Magic", "Normal"]);
@@ -82,7 +83,7 @@ const SHORT = { exalted: "ex", divine: "div", chaos: "chaos", mirror: "mirror", 
 
 export function priceText(listing) {
   const p = listing?.price;
-  if (!p) return "sem preço";
+  if (!p) return T("sem preço");
   return `${p.amount} ${SHORT[p.currency] || p.currency}`;
 }
 
