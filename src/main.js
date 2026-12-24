@@ -110,7 +110,7 @@ async function runPriceCheck() {
   el.tip.hidden = true;
   state.anyBase = false;
   state.rarityOn = true;
-  state.broad = false;
+  state.broad = getSetting("broad") === "1"; // lembra a última escolha
   state.token++;
   try {
     const { statIndex, baseTypes, knownBases, filterIndex } = await loadData();
@@ -289,6 +289,7 @@ function renderLines() {
 
 $("broad").addEventListener("click", () => {
   state.broad = !state.broad;
+  setSetting("broad", state.broad ? "1" : "0");
   renderCard();
 });
 

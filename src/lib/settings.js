@@ -1,7 +1,7 @@
 import { T } from "./i18n.js";
 // Configurações guardadas no localStorage (compartilhado entre o menu e o price check).
 
-export const DEFAULTS = { league: "", lang: "en", ui: "pt", status: "online", currency: "any", indexed: "any", hotkeyPrice: "Alt+KeyE", hotkeyMenu: "Ctrl+Shift+Space" };
+export const DEFAULTS = { league: "", lang: "en", ui: "pt", broad: "0", status: "online", currency: "any", indexed: "any", hotkeyPrice: "Alt+KeyE", hotkeyMenu: "Ctrl+Shift+Space" };
 
 export const OPTIONS = {
   ui: [["pt", "Português"], ["en", "English"]],
