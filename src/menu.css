@@ -91,3 +91,6 @@ body.clickthrough .shell { opacity: 0.88; }
 .tab { background: none; border: none; border-bottom: 2px solid transparent; color: var(--muted); font: inherit; font-weight: 600; padding: 7px 16px; margin-bottom: -1px; cursor: pointer; letter-spacing: 0.02em; }
 .tab:hover { color: var(--text); }
 .tab.active { color: var(--text); border-bottom-color: var(--gold); }
+
+.cat { text-align: center; margin: 4px 0 8px; }
+.cat img { height: 150px; width: auto; pointer-events: none; }
