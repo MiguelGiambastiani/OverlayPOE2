@@ -3,6 +3,9 @@ import { buildQuery, shouldAutoSearch, applyQuickSearch } from "./lib/query.js";
 import { createTradeClient, baseTypesFrom, defaultLeague } from "./lib/trade.js";
 import { modText, timeAgo, listingMods, listingFlags, modCountText } from "./lib/format.js";
 import { OPTIONS, getSetting, setSetting, fillSelect, fillLeagueSelect } from "./lib/settings.js";
+import { createMarketClient, sparkSvg, formatNum, formatChange } from "./lib/market.js";
+import { loadNames, reverseNames, norm } from "./lib/names.js";
+import { parseStack, findMarketItem, getRefs, pickCurrency } from "./lib/pricecard.js";
 import { T, Tmsg, translateDom, reloadOnUiChange, followGameLanguage } from "./lib/i18n.js";
 
 followGameLanguage(); // o price check fala o idioma do jogo
@@ -98,6 +101,11 @@ async function runPriceCheck() {
     positioned = true;
     win.setPosition(new LogicalPosition(16, 16)).catch(() => {});
   }
+  if (item.rarity === "Currency") {
+    const hit = await marketLookup(item);
+    if (hit) { await showMarketCard(item, text, hit); return; }
+  }
+  $("mcard").hidden = true;
   loadFilters();
   el.tip.hidden = true;
   state.anyBase = false;
@@ -164,6 +172,56 @@ function renderCard() {
   $("flags").innerHTML = flags;
   $("flags").hidden = !flags;
   renderLines();
+}
+
+/* ---------- itens sem modificadores (moedas, ômens, fragmentos…): preço de mercado do poe.ninja ---------- */
+const mkt = createMarketClient((url, init) => tauri.http.fetch(url, init), localStorage);
+
+async function marketLookup(item) {
+  try {
+    setStatus(T("Consultando o mercado…"));
+    const league = await mkt.league(el.league.value || getSetting("league"));
+    const names = [item.name];
+    if (getSetting("lang") === "pt") {
+      const map = await loadNames(() => trade.nameSources());
+      const en = reverseNames(map)[norm(item.name)];
+      if (en) names.push(en);
+    }
+    const hit = await findMarketItem(mkt, league, names);
+    if (!hit) return null;
+    return { ...hit, league, refs: await getRefs(mkt, league) };
+  } catch {
+    return null; // sem poe.ninja: cai na pesquisa normal do trade
+  }
+}
+
+async function showMarketCard(item, text, { row, ov, league, refs }) {
+  const stack = parseStack(text)?.n || 1;
+  const total = row.price * stack;
+  const cur = pickCurrency(total, refs);
+  const ch = row.change;
+  const cls = ch == null ? "" : ch >= 0 ? "up" : "down";
+  const img = (src) => (src ? `<img src="${esc(src)}" alt="" />` : "");
+  const time = new Date(ov.updated).toLocaleTimeString(getSetting("lang") === "pt" ? "pt-BR" : "en-GB", { hour: "2-digit", minute: "2-digit" });
+  $("mcard").innerHTML =
+    `<div class="mk-plate">${img(row.icon)}<span>${esc(item.name)}</span></div>` +
+    `<div class="mk-stock">${esc(T("Pilha: {n}", { n: stack }))}</div>` +
+    `<div class="mk-box"><div><div class="mk-total">${stack} <span class="eq">⇄</span> ${esc(formatNum(total / cur.per))}${img(cur.icon)}</div>` +
+    `<div class="mk-unit">${stack} × ${esc(formatNum(row.price / cur.per))}</div></div>` +
+    `<div class="mk-hist">${sparkSvg(row.spark, ch)}<div class="row"><span class="${cls}">${esc(formatChange(ch))}</span><span class="lbl">${esc(T("últimos 7 dias"))}</span></div></div></div>` +
+    `<div class="mk-src">${esc(T("poe.ninja · atualizado {t}", { t: time }))}</div>`;
+  // cancela qualquer pesquisa em andamento e esconde a parte de trade
+  clearTimeout(timer);
+  autoSearching = false;
+  state.item = null;
+  state.token++;
+  el.card.hidden = true;
+  el.controls.hidden = true;
+  el.results.hidden = true;
+  el.tip.hidden = true;
+  $("mcard").hidden = false;
+  setStatus(T("Liga {l}", { l: league }));
+  await showOverlay();
 }
 
 const KIND_TAG = { desecrated: "DES", fractured: "FRAC", crafted: "CRAFT" };

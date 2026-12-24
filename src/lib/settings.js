@@ -5,7 +5,7 @@ export const DEFAULTS = { league: "", lang: "en", ui: "pt", status: "online", cu
 
 export const OPTIONS = {
   ui: [["pt", "Português"], ["en", "English"]],
-  lang: [["en", "English"], ["pt", "Português (beta)"]],
+  lang: [["en", "English"], ["pt", "Português"]],
   status: [["online", "Online"], ["securable", "Compra direta"], ["any", "Qualquer"]],
   currency: [["any", "Moeda: todas"], ["exalted", "Exalted"], ["divine", "Divine"], ["chaos", "Chaos"]],
   indexed: [["any", "Data: todas"], ["1day", "1 dia"], ["3days", "3 dias"], ["1week", "1 semana"], ["2weeks", "2 semanas"], ["1month", "1 mês"]],

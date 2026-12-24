@@ -550,3 +550,26 @@ test("interface em português por padrão e em inglês quando s:ui=en", () => {
     assert.equal(T("frase sem tradução"), "frase sem tradução");
   } finally { delete globalThis.localStorage; }
 });
+
+import { parseStack, findMarketItem, pickCurrency } from "../src/lib/pricecard.js";
+import { reverseNames } from "../src/lib/names.js";
+test("cartão de mercado: pilha, busca por nome e moeda de exibição", async () => {
+  assert.deepEqual(parseStack("Item Class: Stackable Currency\n--------\nStack Size: 6/10\n--------"), { n: 6, max: 10 });
+  assert.deepEqual(parseStack("Tamanho da Pilha: 1.234/5.000"), { n: 1234, max: 5000 });
+  assert.equal(parseStack("Rarity: Rare"), null);
+  const store = new Map();
+  const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+  const calls = [];
+  const client = { overview: async (_l, type) => { calls.push(type); return { rows: type === "Abyss" ? [{ name: "Omen of Putrefaction", price: 1 }] : [] }; } };
+  const hit = await findMarketItem(client, "L", ["Presságio da Putrefação", "Omen of Putrefaction"], storage);
+  assert.equal(hit.type, "Abyss");
+  calls.length = 0;
+  await findMarketItem(client, "L", ["Presságio da Putrefação", "Omen of Putrefaction"], storage); // 2ª vez: vai direto na categoria lembrada
+  assert.deepEqual(calls, ["Abyss"]);
+  assert.equal(await findMarketItem({ overview: async () => ({ rows: [] }) }, "L", ["Nada"], { getItem: () => "", setItem() {} }), null);
+  assert.equal(reverseNames({ "omen of putrefaction": "Presságio da Putrefação" })["presságio da putrefação"], "omen of putrefaction");
+  const refs = { chaos: 0.04, exalted: 0.003, icons: { chaos: "c", exalted: "e" }, primaryIcon: "d" };
+  assert.equal(pickCurrency(5, refs).icon, "d");
+  assert.equal(pickCurrency(0.5, refs).icon, "c");
+  assert.equal(pickCurrency(0.05, refs).icon, "e");
+});

@@ -1,7 +1,7 @@
-import { MARKET_TYPES, createMarketClient, formatPrice, formatNum, formatChange, sortRows, iconUrl } from "./lib/market.js";
+import { MARKET_TYPES, createMarketClient, sparkSvg, formatPrice, formatNum, formatChange, sortRows, iconUrl } from "./lib/market.js";
 import { getSetting } from "./lib/settings.js";
 import { T, uiLang } from "./lib/i18n.js";
-import { buildNameMap, translateRow } from "./lib/names.js";
+import { loadNames, translateRow } from "./lib/names.js";
 
 const FAV_KEY = "market:favs";
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -11,16 +11,6 @@ function loadFavs() {
 }
 function saveFavs(set) {
   try { localStorage.setItem(FAV_KEY, JSON.stringify([...set])); } catch {}
-}
-
-function sparkSvg(points, change) {
-  const pts = (points || []).filter((v) => v !== null);
-  if (pts.length < 2) return "";
-  const w = 80, h = 26;
-  const min = Math.min(...pts), max = Math.max(...pts), span = max - min || 1;
-  const d = pts.map((v, i) => `${i ? "L" : "M"}${((i / (pts.length - 1)) * w).toFixed(1)},${(h - 2 - ((v - min) / span) * (h - 4)).toFixed(1)}`).join(" ");
-  const color = change == null ? "#9a8f7e" : change >= 0 ? "#7fd28a" : "#e5604f";
-  return `<svg class="spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><path d="${d}" fill="none" stroke="${color}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 }
 
 // Itens que o poe.ninja classifica numa categoria, mas que o PoE Overlay II (e o jogo) põem em outra.
@@ -38,23 +28,6 @@ const OVERRIDES = [
 ];
 const PREF_ICON = { Ritual: /dextral[\s-]annulment/i };
 const moved = (r) => OVERRIDES.find((o) => o.re.test(r.name) || o.re.test(r.id));
-
-const WEEK = 7 * 24 * 60 * 60 * 1000;
-let namesP = null;
-/** Mapa de nomes em português (cache de 7 dias); null se não for português ou se falhar. */
-function ptNames(nameSources) {
-  if (getSetting("ui") !== "pt") return Promise.resolve(null);
-  return (namesP ||= (async () => {
-    try {
-      const saved = JSON.parse(localStorage.getItem("market:ptnames") || "null");
-      if (saved && Date.now() - saved.t < WEEK) return saved.map;
-    } catch {}
-    const [a, b, c, d] = await nameSources();
-    const map = buildNameMap(a, b, c, d);
-    try { localStorage.setItem("market:ptnames", JSON.stringify({ t: Date.now(), map })); } catch {}
-    return map;
-  })().catch(() => { namesP = null; return null; }));
-}
 
 export function initMarket({ fetchFn, $, nameSources }) {
   const raw = createMarketClient(fetchFn, localStorage);
@@ -81,7 +54,7 @@ export function initMarket({ fetchFn, $, nameSources }) {
           }
         }
       }
-      const names = await ptNames(nameSources);
+      const names = getSetting("ui") === "pt" ? await loadNames(nameSources) : null;
       if (names) rows = rows.map((r) => translateRow(r, names));
       return { ...(ov || { primary: "", primaryIcon: "", icons: {}, updated: Date.now() }), rows };
     },

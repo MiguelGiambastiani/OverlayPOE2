@@ -46,6 +46,7 @@ const EN = {
   "Os dois atalhos não podem ser iguais.": "The two shortcuts can't be the same.",
   // menu: opções
   "Liga": "League", "Idioma do overlay": "Overlay language", "Idioma da interface": "Interface language",
+  "Pilha: {n}": "Stack: {n}", "Consultando o mercado…": "Checking the market…", "últimos 7 dias": "last 7 days", "poe.ninja · atualizado {t}": "poe.ninja · updated {t}",
   "Idioma do Path of Exile 2": "Path of Exile 2 language", "Idioma do jogo": "Game language",
   "Deve ser o mesmo idioma do seu Path of Exile 2. Define os itens e os textos do price check (em português usa os dados do trade em português).": "Must match your Path of Exile 2 language. Sets the items and texts of the price check (Portuguese uses the Portuguese trade data).",
   "Testar trade em português": "Test Portuguese trade", "Testando…": "Testing…", "Funcionou: {b}": "Worked: {b}",

@@ -45,3 +45,26 @@ export function translateRow(row, map) {
   const name = map[norm(row.name)] || map[`img:${imgStem(row.icon)}`];
   return name ? { ...row, name } : row;
 }
+
+const WEEK = 7 * 24 * 60 * 60 * 1000;
+let namesP = null;
+/** Mapa en→pt (cache de 7 dias no localStorage); null se não conseguir baixar. */
+export function loadNames(nameSources) {
+  return (namesP ||= (async () => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("market:ptnames") || "null");
+      if (saved && Date.now() - saved.t < WEEK) return saved.map;
+    } catch {}
+    const [a, b, c, d] = await nameSources();
+    const map = buildNameMap(a, b, c, d);
+    try { localStorage.setItem("market:ptnames", JSON.stringify({ t: Date.now(), map })); } catch {}
+    return map;
+  })().catch(() => { namesP = null; return null; }));
+}
+
+/** pt normalizado → en normalizado (para achar no poe.ninja um item copiado do jogo em português). */
+export function reverseNames(map) {
+  const rev = {};
+  for (const [en, pt] of Object.entries(map || {})) if (!en.startsWith("img:")) rev[norm(pt)] = en;
+  return rev;
+}

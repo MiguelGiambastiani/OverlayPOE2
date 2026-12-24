@@ -141,3 +141,19 @@ table.res { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .line.rar-c .lt { text-align: center; }
 .propgrid .line.hc { font-size: 11px; gap: 2px; }
 .propgrid .line.hc input.min { width: 42px; }
+
+/* cartão de preço de mercado (itens sem modificadores) */
+.mcard { margin: 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel2); overflow: hidden; }
+.mcard .mk-plate { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 8px; font-weight: 700; font-size: 14.5px; background: linear-gradient(#2a2015, #1d1812); border-bottom: 1px solid var(--border); }
+.mcard .mk-plate img { width: 34px; height: 34px; object-fit: contain; }
+.mcard .mk-stock { text-align: center; margin: 8px auto 0; width: max-content; padding: 1px 10px; border: 1px solid var(--border); border-radius: 3px; color: var(--muted); font-size: 12px; }
+.mcard .mk-box { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px; background: #17130d; }
+.mcard .mk-total { font-size: 19px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+.mcard .mk-total img { width: 24px; height: 24px; object-fit: contain; }
+.mcard .mk-total .eq { color: var(--muted); font-weight: 400; }
+.mcard .mk-unit { color: var(--muted); font-size: 12px; margin-top: 2px; }
+.mcard .mk-hist { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; }
+.mcard .mk-hist .row { display: flex; align-items: center; gap: 8px; }
+.mcard .mk-hist .lbl { color: var(--muted); font-size: 11px; }
+.mcard .up { color: #7fd28a; font-weight: 700; } .mcard .down { color: #e5604f; font-weight: 700; }
+.mcard .mk-src { text-align: center; color: var(--muted); font-size: 10.5px; padding: 0 8px 7px; }

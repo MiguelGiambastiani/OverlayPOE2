@@ -155,3 +155,14 @@ export function createMarketClient(fetchFn, storage) {
     },
   };
 }
+
+export function sparkSvg(points, change) {
+  const pts = (points || []).filter((v) => v !== null);
+  if (pts.length < 2) return "";
+  const w = 80, h = 26;
+  const min = Math.min(...pts), max = Math.max(...pts), span = max - min || 1;
+  const d = pts.map((v, i) => `${i ? "L" : "M"}${((i / (pts.length - 1)) * w).toFixed(1)},${(h - 2 - ((v - min) / span) * (h - 4)).toFixed(1)}`).join(" ");
+  const color = change == null ? "#9a8f7e" : change >= 0 ? "#7fd28a" : "#e5604f";
+  return `<svg class="spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><path d="${d}" fill="none" stroke="${color}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+}
+
