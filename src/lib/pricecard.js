@@ -13,7 +13,7 @@ export function parseStack(text) {
 const ORDER = ["Currency", "Fragments", "Abyss", "Delirium", "Breach", "Ritual", "Expedition", "Essences", "Runes", "SoulCores", "Idols", "UncutGems", "LineageSupportGems", "Forgemarks", "Verisium"];
 
 /** Procura o item pelo nome (inglês) em todas as categorias do poe.ninja. */
-export async function findMarketItem(client, league, names, storage = localStorage) {
+export async function findMarketItem(client, league, names, storage = localStorage, active = () => true) {
   const want = new Set(names.filter(Boolean).map(norm));
   if (!want.size) return null;
   const key = `pc:type:${league}:${[...want][0]}`;
@@ -21,8 +21,12 @@ export async function findMarketItem(client, league, names, storage = localStora
   try { hint = storage.getItem(key) || ""; } catch {}
   const order = hint ? [hint, ...ORDER.filter((t) => t !== hint)] : ORDER;
   for (const type of order) {
+    if (!active()) return null;
     let ov;
-    try { ov = await client.overview(league, type); } catch { continue; }
+    try { ov = await client.overview(league, type); } catch (error) {
+      if (error.status === 429) throw error;
+      continue;
+    }
     const row = ov.rows.find((r) => want.has(norm(r.name)));
     if (row) {
       try { storage.setItem(key, type); } catch {}

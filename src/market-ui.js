@@ -60,7 +60,9 @@ export function initMarket({ fetchFn, $, nameSources }) {
     },
   };
   const favs = loadFavs();
-  let leagueP = null;
+  let generation = 0;
+  let tableJob = 0;
+  let homeJob = 0;
   let current = "Currency";
   let rowsNow = [];
   let primaryNow = {};
@@ -68,17 +70,20 @@ export function initMarket({ fetchFn, $, nameSources }) {
   const favKey = (type, id) => `${type}|${id}`;
   let refs = null; // preço do chaos e do exalted em divine + ícones
   const getRefs = async () => {
+    const id = generation;
     if (refs) return refs;
     const ov = await client.overview(await getLeague(), "Currency");
     const val = (id) => ov.rows.find((r) => r.id === id)?.price || 0;
+    if (id !== generation) return null;
     refs = { chaos: val("chaos"), exalted: val("exalted"), icons: ov.icons || {} };
     return refs;
   };
   async function showRate() {
+    const id = generation;
     try {
       refs = null;
       const r = await getRefs();
-      if (!(r.exalted > 0)) return;
+      if (id !== generation || !(r?.exalted > 0)) return;
       const ic = (k) => (r.icons[k] ? `<img src="${esc(r.icons[k])}" alt="" />` : "");
       $("rate").innerHTML = `1 ${ic("divine")} <span class="eq">↔</span> ${esc(formatNum(1 / r.exalted))} ${ic("exalted")}`;
       $("rate").title = T("Valor do Divine em Exalted (poe.ninja)");
@@ -87,7 +92,7 @@ export function initMarket({ fetchFn, $, nameSources }) {
   }
   setTimeout(showRate, 1500);
   setInterval(showRate, 15 * 60 * 1000 + 5000);
-  const getLeague = () => (leagueP ||= client.league(getSetting("league")).catch((e) => { leagueP = null; throw e; }));
+  const getLeague = () => client.league(getSetting("league"));
 
   const typesBox = $("mk-types");
   const catIcon = (id) => { try { return localStorage.getItem(`market:cat2:${id}`) || ""; } catch { return ""; } };
@@ -164,6 +169,8 @@ export function initMarket({ fetchFn, $, nameSources }) {
   }
 
   async function show(type) {
+    const job = ++tableJob;
+    rowsNow = [];
     current = type;
     setActive();
     const isFav = type === "__fav";
@@ -173,6 +180,7 @@ export function initMarket({ fetchFn, $, nameSources }) {
     try {
       if (!isFav) {
         const { league, ov } = await load(type);
+        if (job !== tableJob) return;
         rowsNow = ov.rows;
         rememberIcon(type, ov.rows);
         fillIcons();
@@ -181,6 +189,7 @@ export function initMarket({ fetchFn, $, nameSources }) {
         renderTable();
         return;
       }
+      $("mk-table").textContent = T("Carregando…");
       const wanted = [...new Set([...favs].map((k) => k.split("|")[0]))];
       if (!wanted.length) {
         rowsNow = [];
@@ -191,14 +200,18 @@ export function initMarket({ fetchFn, $, nameSources }) {
       await getRefs().catch(() => null);
       const all = [];
       for (const t of wanted) {
+        if (job !== tableJob) return;
         const ov = await client.overview(league, t);
+        if (job !== tableJob) return;
         primaryNow = { icon: ov.primaryIcon };
         for (const r of ov.rows) if (favs.has(favKey(t, r.id))) all.push({ ...r, type: t });
       }
+      if (job !== tableJob) return;
       rowsNow = all;
       $("mk-sub").textContent = T("7d · {l}", { l: league });
       renderTable();
     } catch (e) {
+      if (job !== tableJob) return;
       $("mk-table").innerHTML = `<p class="err" style="padding:14px">${esc(e.message || e)}</p>`;
     }
   }
@@ -227,12 +240,15 @@ export function initMarket({ fetchFn, $, nameSources }) {
   const mini = (r, price) => `<div class="mrow">${r.icon ? `<img src="${esc(r.icon)}" alt="" />` : ""}<span class="nm" title="${esc(r.name)}">${esc(r.name)}</span><span class="mp">${price}</span><span class="${r.change >= 0 ? "up" : "down"}">${esc(formatChange(r.change))}</span></div>`;
   const MOVER_TYPES = ["Currency", "Ritual", "Fragments", "Abyss", "Delirium", "Breach", "Expedition", "Essences"];
   async function home() {
-    const league = await getLeague().catch(() => null);
-    if (!league) {
-      $("home-up").innerHTML = $("home-down").innerHTML = `<p class="muted">${T("Sem conexão com o poe.ninja.")}</p>`;
+    const job = ++homeJob;
+    let league;
+    try { league = await getLeague(); } catch (e) {
+      if (job === homeJob) $("home-up").textContent = $("home-down").textContent = $("home-favs").textContent = e.message || T("Sem conexão com o poe.ninja.");
       return;
     }
+    if (job !== homeJob) return;
     await getRefs().catch(() => null);
+    if (job !== homeJob) return;
     // favoritos com preço
     try {
       const byType = new Map();
@@ -240,16 +256,19 @@ export function initMarket({ fetchFn, $, nameSources }) {
       const out = [];
       for (const [t, ids] of byType) {
         const ov = await client.overview(league, t);
+        if (job !== homeJob) return;
         primaryNow = { icon: ov.primaryIcon };
         for (const r of ov.rows) if (ids.includes(r.id)) out.push({ ...r, icon: r.icon, _p: priceHtml(r) });
       }
       $("home-favs").innerHTML = out.length ? out.slice(0, 8).map((r) => mini(r, r._p)).join("") : `<p class="muted">${T("Marque itens na página Market Prices.")}</p>`;
     } catch {}
+    if (job !== homeJob) return;
     // só itens que valem divines (>= 1 div) e com negociação relevante
     try {
       const all = [];
       for (const t of MOVER_TYPES) {
         const ov = await client.overview(league, t).catch(() => null);
+        if (job !== homeJob) return;
         if (!ov) continue;
         primaryNow = { icon: ov.primaryIcon };
         for (const r of ov.rows) if (r.price >= 1 && r.change != null && r.volume >= 10) all.push({ ...r, _p: priceHtml(r) });
@@ -259,9 +278,21 @@ export function initMarket({ fetchFn, $, nameSources }) {
       $("home-up").innerHTML = sorted.filter((r) => r.change > 0).slice(0, 5).map((r) => mini(r, r._p)).join("") || empty;
       $("home-down").innerHTML = sorted.filter((r) => r.change < 0).slice(-5).reverse().map((r) => mini(r, r._p)).join("") || empty;
     } catch (e) {
+      if (job !== homeJob) return;
       $("home-up").innerHTML = $("home-down").innerHTML = `<p class="muted">${esc(e.message || e)}</p>`;
     }
   }
 
-  return { show, home, current: () => current };
+  function changeLeague(refreshTable) {
+    generation++;
+    tableJob++;
+    refs = null;
+    rowsNow = [];
+    $("rate").hidden = true;
+    for (const id of ["home-up", "home-down", "home-favs"]) $(id).textContent = T("Carregando…");
+    showRate();
+    home();
+    if (refreshTable) show(current);
+  }
+  return { show, home, changeLeague, current: () => current };
 }

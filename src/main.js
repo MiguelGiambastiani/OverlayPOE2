@@ -1,3 +1,5 @@
+import { clearOldDiagnostics, recordCounts } from "./lib/diagnostics.js";
+clearOldDiagnostics(localStorage);
 import { parseItem, buildStatIndex, matchMods, findBaseType, cleanMarkup, buildFilterIndex, matchProps, resolveBase, mergeSameStat, normalizeLang } from "./lib/parser.js";
 import { buildQuery, shouldAutoSearch, applyQuickSearch } from "./lib/query.js";
 import { createTradeClient, baseTypesFrom, defaultLeague } from "./lib/trade.js";
@@ -33,6 +35,18 @@ el.panel.style.maxHeight = `${maxH - 2}px`;
 const state = { item: null, mods: [], props: [], searchId: "", ids: [], listings: [], total: 0, token: 0, anyBase: false, rarityOn: true, broad: false };
 let data = null;
 let positioned = false;
+let capture = 0;
+let loadingPage = null;
+
+function invalidate() {
+  clearTimeout(timer);
+  state.token++;
+  state.item = null;
+  state.ids = [];
+  state.listings = [];
+  el.tip.hidden = el.results.hidden = el.controls.hidden = el.card.hidden = $("mcard").hidden = true;
+  return ++capture;
+}
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const setStatus = (t) => { el.status.textContent = t; };
@@ -70,40 +84,38 @@ for (const [key, id] of Object.entries(filterIds)) {
 }
 
 /* ---------- price check ---------- */
-async function showOverlay() {
+async function showOverlay(id) {
   // ajusta a altura antes de mostrar, para não aparecer com o tamanho da vez anterior
   const h = Math.min(Math.ceil(el.panel.getBoundingClientRect().height) + 2, maxH);
   await win.setSize(new LogicalSize(W, h)).catch(() => {});
+  if (id !== capture) return;
   await win.show().catch(() => {});
-  tauri.core.invoke("restore_game_focus").catch(() => {}); // o teclado volta para o jogo; clique no overlay para usá-lo
+  if (id === capture) tauri.core.invoke("restore_game_focus").catch(() => {}); // o teclado volta para o jogo; clique no overlay para usá-lo
 }
 
 async function runPriceCheck() {
+  const id = invalidate();
   let text = "";
   try { text = await tauri.clipboardManager.readText(); } catch {}
+  if (id !== capture) return;
   text = normalizeLang(text, getSetting("lang"));
   let item = parseItem(text);
-  state.rawText = text;
-  try {
-    localStorage.setItem("pclog", JSON.stringify({ quando: new Date().toISOString(), copiado: text.length, item: Boolean(item), inicio: text.slice(0, 80) }));
-    // guarda os 6 últimos textos copiados (para conferir idiomas/formatos novos)
-    const raw = JSON.parse(localStorage.getItem("pcraw") || "[]");
-    raw.unshift(text.slice(0, 3500));
-    localStorage.setItem("pcraw", JSON.stringify(raw.slice(0, 6)));
-  } catch {}
   if (!item) {
     // Nada copiado (mouse fora de um item): não abre a janela. Se já estava aberta, só avisa.
     setStatus(T("Nenhum item copiado. Passe o mouse sobre o item e use o atalho."));
     return;
   }
 
+  await leaguesReady;
+  if (id !== capture) return;
   if (!positioned) {
     positioned = true;
     win.setPosition(new LogicalPosition(16, 16)).catch(() => {});
   }
   if (item.rarity === "Currency") {
-    const hit = await marketLookup(item);
-    if (hit) { await showMarketCard(item, text, hit); return; }
+    const hit = await marketLookup(item, id);
+    if (id !== capture) return;
+    if (hit) { await showMarketCard(item, text, hit, id); return; }
   }
   $("mcard").hidden = true;
   loadFilters();
@@ -114,11 +126,13 @@ async function runPriceCheck() {
   state.token++;
   try {
     const { statIndex, baseTypes, knownBases, filterIndex } = await loadData();
+    if (id !== capture) return;
     if (item.rarity === "Magic") item = { ...item, baseType: findBaseType(item.name, baseTypes) };
     item = resolveBase(item, knownBases, filterIndex);
     state.mods = mergeSameStat(matchMods(item.mods, statIndex, { local: item.hasLocal }));
     state.props = matchProps(item.props, filterIndex);
   } catch (e) {
+    if (id !== capture) return;
     state.mods = [];
     state.props = matchProps(item.props, { byLabel: new Map(), categories: new Map() });
     setStatus(T("Não consegui carregar os dados do trade: {e}", { e: Tmsg(e.message) }));
@@ -135,7 +149,7 @@ async function runPriceCheck() {
   autoSearching = !quick;
   lastSearch = 0;
   const searching = runSearch(); // a pesquisa começa já, sem esperar a janela aparecer
-  await showOverlay();
+  await showOverlay(id);
   await searching;
 }
 
@@ -191,7 +205,7 @@ function renderCard() {
 /* ---------- itens sem modificadores (moedas, ômens, fragmentos…): preço de mercado do poe.ninja ---------- */
 const mkt = createMarketClient((url, init) => tauri.http.fetch(url, init), localStorage);
 
-async function marketLookup(item) {
+async function marketLookup(item, id) {
   try {
     setStatus(T("Consultando o mercado…"));
     const league = await mkt.league(el.league.value || getSetting("league"));
@@ -201,15 +215,15 @@ async function marketLookup(item) {
       const en = reverseNames(map)[norm(item.name)];
       if (en) names.push(en);
     }
-    const hit = await findMarketItem(mkt, league, names);
-    if (!hit) return null;
+    const hit = await findMarketItem(mkt, league, names, localStorage, () => id === capture);
+    if (!hit || id !== capture) return null;
     return { ...hit, league, refs: await getRefs(mkt, league) };
   } catch {
     return null; // sem poe.ninja: cai na pesquisa normal do trade
   }
 }
 
-async function showMarketCard(item, text, { row, ov, league, refs }) {
+async function showMarketCard(item, text, { row, ov, league, refs }, id) {
   const stack = parseStack(text)?.n || 1;
   const total = row.price * stack;
   const cur = pickCurrency(total, refs);
@@ -235,7 +249,7 @@ async function showMarketCard(item, text, { row, ov, league, refs }) {
   el.tip.hidden = true;
   $("mcard").hidden = false;
   setStatus(T("Liga {l}", { l: league }));
-  await showOverlay();
+  await showOverlay(id);
 }
 
 const KIND_TAG = { desecrated: "DES", fractured: "FRAC", crafted: "CRAFT" };
@@ -345,22 +359,6 @@ el.lines.addEventListener("input", (e) => {
   if (autoSearching) scheduleSearch(900);
 });
 
-/* ---------- diagnóstico (o menu copia isto para colar no chat) ---------- */
-function saveDiag(body, res) {
-  try {
-    const diag = {
-      quando: new Date().toISOString(),
-      textoCopiado: state.rawText,
-      status: state.props.map((p) => [p.label, p.value, p.filterId, p.group]),
-      mods: state.mods.map((m) => [m.kind, m.text, m.statId, m.normalId, m.affix, m.tier]),
-      busca: body,
-      resposta: { total: res.total, id: res.id },
-      primeirosAnuncios: state.listings.slice(0, 2),
-    };
-    localStorage.setItem("diag", JSON.stringify(diag).slice(0, 60000));
-  } catch {}
-}
-
 /* ---------- pesquisa ---------- */
 
 function scheduleSearch(ms = 700) {
@@ -386,13 +384,14 @@ async function runSearch() {
     const t0 = performance.now();
     const res = await trade.search(league, body);
     const t1 = performance.now();
-    if (my === state.token) el.results.innerHTML = `<div class="msg">${esc(T("{n} resultados. Carregando anúncios…", { n: res.total || 0 }))}</div>`;
+    if (my !== state.token) return;
+    el.results.innerHTML = `<div class="msg">${esc(T("{n} resultados. Carregando anúncios…", { n: res.total || 0 }))}</div>`;
     const first = await trade.listings(res.id, (res.result || []).slice(0, 10));
     const t2 = performance.now();
     timing = T(" · busca {a}s + anúncios {b}s", { a: ((t1 - t0) / 1000).toFixed(1), b: ((t2 - t1) / 1000).toFixed(1) });
     if (my !== state.token) return; // uma pesquisa mais nova já começou
     Object.assign(state, { searchId: res.id, ids: res.result || [], listings: first, total: res.total || 0 });
-    saveDiag(body, res);
+    recordCounts(localStorage, state.mods, state.props, res.total ?? 0);
     renderResults();
     setStatus(T("Liga {l}", { l: league }) + timing);
   } catch (e) {
@@ -404,13 +403,20 @@ async function runSearch() {
 }
 
 async function loadMore() {
+  const my = state.token;
+  if (loadingPage === my) return;
   const next = state.ids.slice(state.listings.length, state.listings.length + 10);
   if (!next.length) return;
   try {
-    state.listings = state.listings.concat(await trade.listings(state.searchId, next));
+    loadingPage = my;
+    const page = await trade.listings(state.searchId, next);
+    if (my !== state.token) return;
+    state.listings = state.listings.concat(page);
     renderResults();
   } catch (e) {
-    setStatus(Tmsg(e.message));
+    if (my === state.token) setStatus(Tmsg(e.message));
+  } finally {
+    if (loadingPage === my) loadingPage = null;
   }
 }
 
@@ -444,13 +450,14 @@ el.results.addEventListener("click", async (e) => {
   const token = entry?.listing?.hideout_token;
   if (!trade.hasSession()) return setStatus(T("Para viajar ao hideout, entre com sua conta em Opções → Geral → Conta do Path of Exile."));
   if (!token) return setStatus(T("O trade não mandou o token de hideout deste anúncio (a sessão pode ter expirado). Atualize a busca ou entre de novo em Opções."));
+  const my = state.token;
   btn.disabled = true;
   setStatus(T("Pedindo para viajar ao hideout de {n}…", { n: entry.listing.account?.name || T("vendedor") }));
   try {
     await trade.hideout(token, el.league.value || "Standard", state.searchId);
-    setStatus(T("Pedido enviado. Confira no jogo."));
+    if (my === state.token) setStatus(T("Pedido enviado. Confira no jogo."));
   } catch (err) {
-    setStatus(T("Não consegui viajar: {e}", { e: Tmsg(err.message) }));
+    if (my === state.token) setStatus(T("Não consegui viajar: {e}", { e: Tmsg(err.message) }));
   } finally {
     btn.disabled = false;
   }
@@ -499,8 +506,12 @@ el.results.addEventListener("mouseleave", () => { el.tip.hidden = true; });
 tauri.app.getVersion().then((v) => { $("version").textContent = `v${v}`; });
 tauri.event.listen("update-status", (e) => setStatus(Tmsg(e.payload)));
 tauri.event.listen("price-check", () => { runPriceCheck(); });
-$("hide").addEventListener("click", () => win.hide());
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") win.hide(); });
+function closePanel() { invalidate(); win.hide(); }
+$("hide").addEventListener("click", closePanel);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePanel(); });
 
 loadFilters();
-fillLeagueSelect(el.league, trade, defaultLeague).then(() => setStatus(T("Pronto.")));
+const leaguesReady = fillLeagueSelect(el.league, trade, defaultLeague, () => {
+  invalidate();
+  setStatus(T("Liga alterada. Consulte o item de novo."));
+}).then(() => setStatus(T("Pronto.")));

@@ -13,6 +13,9 @@ export function uiLang() {
 }
 
 const EN = {
+  "Liga indisponível no poe.ninja.": "League unavailable on poe.ninja.",
+  "Liga alterada. Consulte o item de novo.": "League changed. Check the item again.",
+  "O diagnóstico inclui versão, idioma, estado dos atalhos e contagens da última busca.": "Diagnostics include version, language, shortcut status and counts from the last search.",
   // menu: navegação
   "Início": "Home", "Atalhos": "Hotkeys", "Opções": "Settings", "Geral": "General", "Idioma": "Language", "Favoritos": "Favorites", "PESSOAL": "PERSONAL", "MERCADO": "MARKET",
   "Minimizar": "Minimize", "Fechar (Esc)": "Close (Esc)", "Ocultar (Esc)": "Hide (Esc)", "Versão": "Version",

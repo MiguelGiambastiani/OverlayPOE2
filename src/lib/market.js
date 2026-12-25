@@ -111,13 +111,15 @@ export function formatChange(c) {
 
 const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
-/** Escolhe a liga do poe.ninja que corresponde à liga do trade (senão a primeira, a liga atual). */
+/** Escolhe a liga do poe.ninja que corresponde à liga do trade (a primeira só quando nenhuma foi escolhida). */
 export function pickLeague(leagues, wanted) {
   const list = (Array.isArray(leagues) ? leagues : leagues?.leagues || []).map((l) => (typeof l === "string" ? { id: l, name: l } : l));
   if (!list.length) return null;
   const w = norm(wanted || "").replace(/\bthe\b/g, "").replace(/\s+/g, " ").trim();
   const hit = list.find((l) => norm(l.id || l.name).replace(/\bthe\b/g, "").replace(/\s+/g, " ").trim() === w);
-  return (hit || list[0]).id || list[0].name;
+  if (w && !hit) return null;
+  const chosen = hit || list[0];
+  return chosen.id || chosen.name;
 }
 
 export function sortRows(rows, key = "price", dir = -1) {
@@ -129,13 +131,28 @@ export function sortRows(rows, key = "price", dir = -1) {
 }
 
 export function createMarketClient(fetchFn, storage) {
-  async function get(url, key, ttl) {
+  const pending = new Map();
+  let until = 0;
+  const paused = () => Object.assign(new Error(T("O poe.ninja pediu uma pausa. Tente de novo em alguns minutos.")), { status: 429 });
+  function get(url, key, ttl) {
+    if (!pending.has(key)) pending.set(key, load(url, key, ttl).finally(() => pending.delete(key)));
+    return pending.get(key);
+  }
+  async function load(url, key, ttl) {
     try {
       const saved = JSON.parse(storage.getItem(key) || "null");
       if (saved && Date.now() - saved.t < ttl) return { data: saved.data, t: saved.t };
     } catch {}
+    try { until = Math.max(until, Number(storage.getItem("market:pause")) || 0); } catch {}
+    if (Date.now() < until) throw paused();
     const res = await fetchFn(url, { headers: { "User-Agent": UA, Accept: "application/json" } });
-    if (res.status === 429) throw new Error(T("O poe.ninja pediu uma pausa. Tente de novo em alguns minutos."));
+    if (res.status === 429) {
+      const retry = res.headers?.get("retry-after");
+      const deadline = Number(retry) > 0 ? Date.now() + Number(retry) * 1000 : Date.parse(retry);
+      until = Math.max(until, deadline > Date.now() ? deadline : Date.now() + 120000);
+      try { storage.setItem("market:pause", String(until)); } catch {}
+      throw paused();
+    }
     if (!res.ok) throw new Error(T("O poe.ninja respondeu HTTP {s}.", { s: res.status }));
     const data = await res.json();
     const t = Date.now();
@@ -145,12 +162,13 @@ export function createMarketClient(fetchFn, storage) {
   return {
     async league(wanted) {
       const { data } = await get(`${BASE}/leagues`, "market:leagues", LEAGUES_TTL);
-      return pickLeague(data, wanted);
+      const id = pickLeague(data, wanted);
+      if (!id) throw new Error(T("Liga indisponível no poe.ninja."));
+      return id;
     },
     async overview(league, type) {
       const url = `${BASE}/exchange/current/overview?league=${encodeURIComponent(league)}&type=${encodeURIComponent(type)}`;
       const { data, t } = await get(url, `market:${league}:${type}`, OVERVIEW_TTL);
-      try { storage.setItem("market:sample", JSON.stringify({ type, lines: (data.lines || []).slice(0, 2), keys: Object.keys(data), core: { primary: data.core?.primary, keys: Object.keys(data.core || {}), items: (data.core?.items || []).slice(0, 2) }, items: Array.isArray(data.items) ? data.items.slice(0, 2) : undefined })); } catch {}
       return { ...parseOverview(data), updated: t };
     },
   };

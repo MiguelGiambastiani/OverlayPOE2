@@ -433,7 +433,7 @@ test("market: formatPrice inverte abaixo de 1", () => {
 });
 test("market: pickLeague e sortRows", () => {
   assert.equal(pickLeague([{ id: "Fate" }, { id: "Standard" }], "Standard"), "Standard");
-  assert.equal(pickLeague([{ id: "Fate" }, { id: "Standard" }], "Outra"), "Fate");
+  assert.equal(pickLeague([{ id: "Fate" }, { id: "Standard" }], "Outra"), null);
   assert.deepEqual(sortRows([{ name: "a", price: 1 }, { name: "b", price: 5 }], "price", -1).map((x) => x.name), ["b", "a"]);
 });
 
@@ -582,4 +582,59 @@ test("item Normal (nome = base) pode pesquisar só a base ou a categoria toda", 
   assert.equal(it.anyCategory, "armour.chest");
   const pt = rb2(pi2(txt.replace("Body Armours", "Peitorais")), new Set(["Exceptional Wolfskin Mantle"]), { categories: new Map() });
   assert.equal(pt.anyCategory, "armour.chest");
+});
+
+import { clearOldDiagnostics, readCounts, recordCounts } from "../src/lib/diagnostics.js";
+import { createMarketClient } from "../src/lib/market.js";
+import { fillLeagueSelect } from "../src/lib/settings.js";
+
+function memoryStore() {
+  const data = new Map();
+  return { getItem: k => data.get(k) ?? null, setItem: (k, v) => data.set(k, v), removeItem: k => data.delete(k) };
+}
+
+test("diagnóstico descarta histórico legado e exporta apenas números permitidos", () => {
+  const s = memoryStore();
+  for (const key of ["pcraw", "pclog", "diag"]) s.setItem(key, "privado");
+  clearOldDiagnostics(s);
+  for (const key of ["pcraw", "pclog", "diag"]) assert.equal(s.getItem(key), null);
+  recordCounts(s, [{ text: "privado", statId: "x", enabled: true }], [], 306);
+  assert.doesNotMatch(s.getItem("diag:counts"), /privado/);
+  s.setItem("diag:counts", JSON.stringify({ ...readCounts(s), hideout_token: "privado" }));
+  assert.deepEqual(readCounts(s), { mods: 1, matched: 1, active: 1, properties: 0, results: 306 });
+});
+
+test("poe.ninja para no primeiro 429 e compartilha a pausa entre janelas", async () => {
+  const s = memoryStore();
+  let count = 0;
+  const fetch = async () => { count++; return { status: 429, headers: { get: () => "60" } }; };
+  await assert.rejects(findMarketItem(createMarketClient(fetch, s), "A", ["Missing"], s), { status: 429 });
+  await assert.rejects(createMarketClient(fetch, s).overview("A", "Abyss"), { status: 429 });
+  assert.equal(count, 1);
+});
+
+test("busca de moeda substituída interrompe a varredura de categorias", async () => {
+  let calls = 0;
+  const client = { overview: async () => { calls++; return { rows: [] }; } };
+  assert.equal(await findMarketItem(client, "A", ["Missing"], memoryStore(), () => calls === 0), null);
+  assert.equal(calls, 1);
+});
+
+test("liga sincroniza mudanças locais e da outra janela sem substituir liga ausente", async () => {
+  const handlers = {};
+  const addEventListener = (k, f) => { handlers[k] = f; };
+  const select = { options: [{ value: "A" }, { value: "B" }], addEventListener };
+  const leagues = async () => ({ result: [{ id: "A" }, { id: "B" }] });
+  globalThis.window = { addEventListener };
+  globalThis.localStorage = memoryStore();
+  try {
+    const changes = [];
+    await fillLeagueSelect(select, { leagues }, defaultLeague, () => changes.push(select.value));
+    select.value = "B";
+    handlers.change();
+    assert.equal(localStorage.getItem("s:league"), "B");
+    handlers.storage({ key: "s:league", newValue: "A" });
+    assert.deepEqual(changes, ["B", "A"]);
+    assert.equal(pickLeague(["A", "B"], "C"), null);
+  } finally { delete globalThis.window; delete globalThis.localStorage; }
 });

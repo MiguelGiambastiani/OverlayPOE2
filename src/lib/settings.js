@@ -30,17 +30,27 @@ export function fillSelect(select, options, current) {
   select.value = current;
 }
 
-export async function fillLeagueSelect(select, trade, defaultLeague) {
+export async function fillLeagueSelect(select, trade, defaultLeague, onChange = () => {}) {
   try {
     const json = await trade.leagues();
     const ids = (json.result || []).map((l) => l.id);
     const saved = getSetting("league");
     select.innerHTML = ids.map((id) => `<option>${id.replace(/[&<>"]/g, "")}</option>`).join("");
     select.value = ids.includes(saved) ? saved : defaultLeague(json);
+    if (select.value && saved !== select.value) setSetting("league", select.value);
   } catch {
-    select.innerHTML = "<option>Standard</option>";
+    select.replaceChildren(new Option(getSetting("league") || "Standard"));
   }
-  select.addEventListener("change", () => setSetting("league", select.value));
+  select.addEventListener("change", () => {
+    setSetting("league", select.value);
+    onChange();
+  });
+  window.addEventListener("storage", (event) => {
+    if (event.key !== "s:league" || !event.newValue || select.value === event.newValue) return;
+    if (![...select.options].some(o => o.value === event.newValue)) select.add(new Option(event.newValue));
+    select.value = event.newValue;
+    onChange();
+  });
 }
 
 /** "Alt+KeyE" -> "Alt + E" */

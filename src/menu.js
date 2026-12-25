@@ -1,3 +1,4 @@
+import { clearOldDiagnostics, readCounts } from "./lib/diagnostics.js";
 import { createTradeClient, defaultLeague } from "./lib/trade.js";
 import { OPTIONS, DEFAULTS, getSetting, setSetting, fillSelect, fillLeagueSelect, comboLabel, comboFromEvent } from "./lib/settings.js";
 
@@ -161,7 +162,7 @@ renderKeys();
 
 /* ---------- opções ---------- */
 const trade = createTradeClient((url, init) => tauri.http.fetch(url, init), localStorage, { lang: () => getSetting("lang") });
-fillLeagueSelect($("s-league"), trade, defaultLeague);
+fillLeagueSelect($("s-league"), trade, defaultLeague, () => market.changeLeague(marketLoaded)).then(() => market.home());
 for (const key of ["currency", "status", "indexed"]) {
   const sel = $(`s-${key}`);
   fillSelect(sel, OPTIONS[key], getSetting(key));
@@ -169,37 +170,14 @@ for (const key of ["currency", "status", "indexed"]) {
 }
 
 /* ---------- diagnóstico ---------- */
-function readCache(key) {
-  try {
-    const raw = JSON.parse(localStorage.getItem(`cache:${key}`) || "null");
-    return raw?.data ?? raw;
-  } catch { return null; }
-}
+clearOldDiagnostics(localStorage);
 $("copy-diag").addEventListener("click", async () => {
-  const out = [];
-  out.push(`Versão: ${$("version").textContent}`);
-  out.push(`Amostra poe.ninja: ${localStorage.getItem("market:sample") || "(nenhuma)"}`);
+  let shortcuts = null;
+  try { shortcuts = (await invoke("shortcut_status")).map(Boolean); } catch {}
+  const report = { version: await tauri.app.getVersion(), game: getSetting("lang") === "pt" ? "pt" : "en",
+    ui: uiLang(), shortcuts, lastSearch: readCounts(localStorage) };
   try {
-    const [pOk, mOk] = await invoke("shortcut_status");
-    out.push(`Atalhos registrados: price check=${pOk} menu=${mOk} (${getSetting("hotkeyPrice")} / ${getSetting("hotkeyMenu")})`);
-  } catch (e) { out.push(`Atalhos: erro ${e}`); }
-  out.push(`Último Alt+E recebido: ${localStorage.getItem("pclog") || "(nunca chegou ao overlay)"}`);
-  try {
-    const raw = JSON.parse(localStorage.getItem("pcraw") || "[]");
-    raw.forEach((t, i) => out.push(`--- Texto copiado ${i + 1} ---\n${t}`));
-  } catch {}
-  out.push(`Idioma: ${getSetting("lang")} · trade pt: ${localStorage.getItem("tradeBase:pt") || "(não testado)"} · teste: ${localStorage.getItem("langprobe") || "-"}`);
-  out.push(`Último price check:\n${localStorage.getItem("diag") || "(nenhum ainda)"}`);
-  const filters = readCache("filters");
-  const groups = filters?.result || filters;
-  if (Array.isArray(groups)) {
-    out.push("Filtros do trade:");
-    for (const g of groups) {
-      for (const f of g.filters || []) out.push(`${g.id}: ${f.id} = ${f.text}${f.minMax ? " [minMax]" : ""}`);
-    }
-  }
-  try {
-    await tauri.clipboardManager.writeText(out.join("\n"));
+    await tauri.clipboardManager.writeText(JSON.stringify(report, null, 2));
     $("diag-msg").textContent = T("Copiado. Cole no chat.");
   } catch (e) {
     $("diag-msg").textContent = T("Não consegui copiar: {e}", { e });
@@ -254,7 +232,6 @@ $("sess-login").addEventListener("click", async () => {
 market.home();
 });
 renderSession();
-market.home();
 
 /* aviso quando o Windows não aceitou o atalho (outro programa usa a mesma combinação) */
 async function checkShortcuts() {
@@ -283,10 +260,8 @@ $("test-lang").addEventListener("click", async () => {
   try {
     const { base, tried } = await trade.probePt();
     $("lang-msg").textContent = T("Funcionou: {b}", { b: base });
-    localStorage.setItem("langprobe", tried.join("; "));
   } catch (e) {
     $("lang-msg").textContent = String(e.message || e);
-    localStorage.setItem("langprobe", String(e.message || e));
   }
 });
 
