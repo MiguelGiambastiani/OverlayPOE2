@@ -147,15 +147,29 @@ function renderCard() {
   const it = state.item;
   el.card.hidden = false;
   $("plate").className = `plate rarity-${it.rarity}`;
-  $("plate-name").textContent = it.name;
   const shownBase = it.baseTypeRaw || it.baseType;
   const pb = $("plate-base");
+  const pn = $("plate-name");
   const canToggle = !!(it.anyCategory && it.baseType && it.rarity !== "Unique");
-  if (canToggle) {
+  const baseTip = T(state.anyBase ? "Desmarcado: pesquisa qualquer item dessa categoria. Clique para pesquisar só esta base." : "Marcado: pesquisa só esta base. Clique para pesquisar toda a categoria.");
+  const check = `<span class="bchk">${state.anyBase ? "" : "✔"}</span>`;
+  pn.className = "plate-name";
+  pn.title = "";
+  if (canToggle && it.name === shownBase) {
+    // item Normal: o nome é a própria base, então o nome vira o botão
+    pn.className = `plate-name tog ${state.anyBase ? "off" : "on"}`;
+    pn.innerHTML = `${check}${esc(it.name)}`;
+    pn.title = baseTip;
+    pb.className = "plate-base";
+    pb.textContent = "";
+    pb.title = "";
+  } else if (canToggle) {
+    pn.textContent = it.name;
     pb.className = `plate-base tog ${state.anyBase ? "off" : "on"}`;
-    pb.innerHTML = `<span class="bchk">${state.anyBase ? "" : "✔"}</span>${esc(shownBase)}`;
-    pb.title = T(state.anyBase ? "Desmarcado: pesquisa qualquer item dessa categoria. Clique para pesquisar só esta base." : "Marcado: pesquisa só esta base. Clique para pesquisar toda a categoria.");
+    pb.innerHTML = `${check}${esc(shownBase)}`;
+    pb.title = baseTip;
   } else {
+    pn.textContent = it.name;
     pb.className = "plate-base";
     pb.textContent = it.name !== shownBase ? shownBase : "";
     pb.title = "";
@@ -293,11 +307,13 @@ $("broad").addEventListener("click", () => {
   renderCard();
 });
 
-$("plate-base").addEventListener("click", () => {
-  if (!$("plate-base").classList.contains("tog")) return;
-  state.anyBase = !state.anyBase;
-  renderCard();
-});
+for (const id of ["plate-base", "plate-name"]) {
+  $(id).addEventListener("click", () => {
+    if (!$(id).classList.contains("tog")) return;
+    state.anyBase = !state.anyBase;
+    renderCard();
+  });
+}
 
 el.lines.addEventListener("click", (e) => {
   if (e.target.closest("input")) return;

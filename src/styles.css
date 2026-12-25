@@ -108,10 +108,10 @@ table.res { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .tip .seller { color: var(--muted); font-size: 11px; margin-top: 4px; text-align: center; }
 
 /* base do item marcável */
-.plate-base.tog { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; padding: 0 8px; border-radius: 4px; }
-.plate-base.tog:hover { background: rgba(255, 255, 255, 0.08); }
-.plate-base .bchk { display: inline-block; width: 13px; height: 13px; line-height: 12px; font-size: 10px; text-align: center; border: 1px solid currentColor; border-radius: 3px; }
-.plate-base.off { opacity: 0.6; }
+.plate-base.tog, .plate-name.tog { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; padding: 0 8px; border-radius: 4px; }
+.plate-base.tog:hover, .plate-name.tog:hover { background: rgba(255, 255, 255, 0.08); }
+.plate-base .bchk, .plate-name .bchk { display: inline-block; width: 13px; height: 13px; line-height: 12px; font-size: 10px; text-align: center; border: 1px solid currentColor; border-radius: 3px; }
+.plate-base.off, .plate-name.off { opacity: 0.6; }
 
 /* quantidade de modificadores */
 .modcount { text-align: center; color: var(--muted); opacity: 0.7; font-size: 10.5px; padding: 2px 8px 0; }

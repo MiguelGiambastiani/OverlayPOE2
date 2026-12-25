@@ -357,6 +357,10 @@ const CLASS_CATEGORY = {
   "body armours": "armour.chest", helmets: "armour.helmet", gloves: "armour.gloves", boots: "armour.boots",
   shields: "armour.shield", foci: "armour.focus", bucklers: "armour.buckler", quivers: "armour.quiver",
   rings: "accessory.ring", amulets: "accessory.amulet", belts: "accessory.belt",
+  // português (nomes de classe do jogo; os não confirmados só ajudam, não atrapalham)
+  peitorais: "armour.chest", elmos: "armour.helmet", luvas: "armour.gloves", botas: "armour.boots", escudos: "armour.shield",
+  "anéis": "accessory.ring", amuletos: "accessory.amulet", cintos: "accessory.belt", arcos: "weapon.bow", bestas: "weapon.crossbow",
+  varinhas: "weapon.wand", cetros: "weapon.sceptre", "lanças": "weapon.spear", adagas: "weapon.dagger", aljavas: "armour.quiver",
 };
 
 export function resolveBase(item, knownBases, index) {

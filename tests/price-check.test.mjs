@@ -573,3 +573,13 @@ test("cartão de mercado: pilha, busca por nome e moeda de exibição", async ()
   assert.equal(pickCurrency(0.5, refs).icon, "c");
   assert.equal(pickCurrency(0.05, refs).icon, "e");
 });
+
+import { parseItem as pi2, resolveBase as rb2 } from "../src/lib/parser.js";
+test("item Normal (nome = base) pode pesquisar só a base ou a categoria toda", () => {
+  const txt = "Item Class: Body Armours\nRarity: Normal\nExceptional Wolfskin Mantle\n--------\nItem Level: 81\n";
+  const it = rb2(pi2(txt), new Set(["Exceptional Wolfskin Mantle"]), { categories: new Map() });
+  assert.equal(it.baseType, "Exceptional Wolfskin Mantle");
+  assert.equal(it.anyCategory, "armour.chest");
+  const pt = rb2(pi2(txt.replace("Body Armours", "Peitorais")), new Set(["Exceptional Wolfskin Mantle"]), { categories: new Map() });
+  assert.equal(pt.anyCategory, "armour.chest");
+});
