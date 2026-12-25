@@ -30,6 +30,8 @@ const EN = {
   "Fechar a janela em foco": "Close the focused window",
   "Mais subiram": "Biggest gainers", "Mais caíram": "Biggest losers", "Carregando…": "Loading…",
   "Marque itens na página Market Prices.": "Star items on the Market Prices page.", "Sem conexão com o poe.ninja.": "Can't reach poe.ninja.", "Sem dados.": "No data.",
+  "Volume est.": "Est. volume", "Quantidade estimada negociada, em unidades": "Estimated quantity traded in units",
+  "Remover dos favoritos": "Remove from favorites", "Encaixes: {n}": "Sockets: {n}",
   // market
   "Pesquisar itens…": "Search items…", "Item": "Item", "Preço": "Price", "Volume 24h": "Volume 24h", "Histórico": "History", "Favoritar": "Favorite",
   "Nenhum item.": "No items.", "Nenhum favorito ainda. Clique na estrela de um item.": "No favorites yet. Click an item's star.",

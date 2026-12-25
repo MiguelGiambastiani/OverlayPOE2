@@ -96,7 +96,7 @@ export function parseItem(raw) {
   if (tierMatch) props.push({ label: `${tierMatch[1]} Tier`, value: Number(tierMatch[2]), percent: false, text: `${tierMatch[1]} Tier`, exact: true });
   const sockLine = raw.split(/\r?\n/).map((l) => l.match(/^Sockets:\s*((?:[A-Z]\s*)+)$/)).find(Boolean);
   const sockCount = sockLine ? sockLine[1].trim().split(/\s+/).length : 0;
-  if (sockCount > 0) props.push({ label: "Sockets", value: sockCount, percent: false, text: "Sockets", exact: true });
+  if (sockCount > 0) props.push({ label: "Sockets", value: sockCount, percent: false, text: "Sockets: " + sockCount, exact: true });
   const propLimit = ilvlSection >= 0 ? ilvlSection : sections.length;
   for (const sec of sections.slice(1, propLimit)) {
     if (/^Requirements:?$/i.test(sec[0])) continue;
@@ -161,6 +161,8 @@ export function parseItem(raw) {
           gid: meta ? `h${headerId}` : null, // linhas do mesmo cabeçalho são um único modificador (híbrido)
           range: ranges.length ? [avg(ranges.map((r) => r[0])), avg(ranges.map((r) => r[1]))] : null,
           hasNumber: nums.length > 0,
+          // Só arredondamos médias de múltiplos valores inteiros (ex. dano 5 a 10).
+          integerRange: nums.length > 1 && nums.every(Number.isInteger),
         });
       }
     }
@@ -261,8 +263,7 @@ export function matchMods(mods, index, opts = {}) {
       statId,
       normalId,
       asNormal: false,
-      // usos restantes: pesquisa tablets novos (10) por padrão; dá para editar
-      min: mod.presetId ? 10 : statId && mod.value !== null ? Math.floor(mod.value) : null,
+      min: statId && mod.value !== null ? (mod.integerRange ? Math.floor(mod.value) : mod.value) : null,
       enabled: false,
     });
   }
@@ -343,7 +344,7 @@ export function matchProps(props, index) {
       ...p,
       group: hit?.group ?? null,
       filterId: hit?.id ?? null,
-      min: hit ? Math.floor(p.value) : null,
+      min: hit ? p.value : null,
       enabled: false,
     };
   });
@@ -393,7 +394,7 @@ export function mergeSameStat(mods) {
     const sum = f.value + m.value;
     f.text = f.text.replace(/\d+(?:\.\d+)?/, String(Math.round(sum * 100) / 100));
     f.value = sum;
-    f.min = (f.min ?? 0) + m.min;
+    f.min = Number(((f.min ?? 0) + m.min).toFixed(8));
     f.range = f.range && m.range ? [f.range[0] + m.range[0], f.range[1] + m.range[1]] : null;
     f.tierLabel = [f.tierLabel || `${f.affix || ""}${f.tier || ""}`, `${m.affix || ""}${m.tier || ""}`].filter((x) => x && x !== "null").join("+");
     m.hidden = true;
@@ -431,7 +432,7 @@ export function normalizeLang(text, lang) {
       const kind = { "Implícito": "Implicit", Implicito: "Implicit", Desecrado: "Desecrated", Fraturado: "Fractured", Criado: "Crafted" }[m[1]];
       return `{ ${kind} Modifier${m[2]}}`;
     }
-    return l;
+    return l.replace(/(\d),(?=\d)/g, "$1.");
   });
   return lines.join("\n");
 }

@@ -155,7 +155,7 @@ async function runPriceCheck() {
 
 /* ---------- cartão do item ---------- */
 const groupOf = (k) => (k === "rune" ? "r" : ["implicit", "enchant", "skill"].includes(k) ? "i" : "e");
-const fmt = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+const fmt = (n) => String(Number(n.toFixed(8)));
 
 function renderCard() {
   const it = state.item;
@@ -273,9 +273,10 @@ function renderLines() {
   const rest = [];
   state.props.forEach((p, i) => (HEAD_LABELS.has(p.label) && !isWaystoneItem(it) ? (head[p.label] = [p, i]) : rest.push([p, i])));
   const propCell = ([p, i], full) => {
-    const end = p.enabled && p.min !== null ? `<input class="min" type="number" data-pmin="${i}" value="${p.min}" title="${T("Valor mínimo")}" />` : "";
+    const end = p.enabled && p.min !== null ? `<input class="min" type="number" step="any" data-pmin="${i}" value="${p.min}" title="${T("Valor mínimo")}" />` : "";
     const title = T(p.filterId ? "Clique para pesquisar por este status" : "O trade não tem filtro para este status");
-    return `<div class="line k-prop hc${full ? " full" : ""}${p.filterId ? " can" : ""}${p.enabled ? " on" : ""}" data-p="${i}" title="${title}"><span class="lt">${esc(p.text)}</span><span class="lend">${end}</span></div>`;
+    const label = p.label === "Sockets" ? T("Encaixes: {n}", { n: p.value }) : p.text;
+    return `<div class="line k-prop hc${full ? " full" : ""}${p.filterId ? " can" : ""}${p.enabled ? " on" : ""}" data-p="${i}" title="${title}"><span class="lt">${esc(label)}</span><span class="lend">${end}</span></div>`;
   };
   const rarityOk = ["Rare", "Magic", "Normal"].includes(it.rarity) && it.ilvl !== null;
   const rarityCell = rarityOk
@@ -308,7 +309,7 @@ function renderLines() {
     }
     const roll = m.range ? `Roll ${fmt(m.range[0])}–${fmt(m.range[1])}` : "";
     const end = m.enabled && m.min !== null
-      ? `<input class="min" type="number" data-min="${i}" value="${m.min}" title="${esc(T("Valor mínimo. {r}", { r: roll }))}" />`
+      ? `<input class="min" type="number" step="any" data-min="${i}" value="${m.min}" title="${esc(T("Valor mínimo. {r}", { r: roll }))}" />`
       : m.range ? `<span class="rng">${fmt(m.range[0])}–${fmt(m.range[1])}</span>` : "";
     html += `<div class="line k-${esc(m.kind)}${m.statId ? " can" : ""}${m.enabled ? " on" : ""}" data-i="${i}"><span class="lside">${tier}${badge}</span><span class="lt">${esc(m.text)}</span><span class="lend">${end}</span></div>`;
   });

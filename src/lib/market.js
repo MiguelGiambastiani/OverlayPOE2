@@ -54,9 +54,10 @@ export function prettify(id) {
 
 /** Volume em unidades negociadas: o valor total (na moeda base) dividido pelo preço. */
 function units(l) {
-  const total = Number(l.volumePrimaryValue ?? l.volume ?? 0);
+  if (l.volumePrimaryValue == null) return Math.max(0, Number(l.volume) || 0);
+  const total = Number(l.volumePrimaryValue);
   const price = Number(l.primaryValue ?? l.value ?? 0);
-  return price > 0 ? total / price : total;
+  return price > 0 && Number.isFinite(total) ? Math.max(0, total / price) : 0;
 }
 
 /** Resposta do exchange overview -> { primary, primaryIcon, rows[] }. Tolerante a variações de formato. */

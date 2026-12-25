@@ -66,7 +66,11 @@ export function buildQuery(item, mods, opts = {}, props = []) {
   const filters = [...byId].map(([id, c]) => {
     const x = { id, disabled: false };
     // "Busca ampla": aceita até 10% abaixo do valor marcado, para achar itens parecidos
-    if (c.has) x.value = { min: opts.broad ? Math.floor(c.sum * 0.9) : c.sum };
+    if (c.has) {
+      const sum = Number(c.sum.toFixed(8));
+      const lower = Number.isInteger(sum) ? Math.floor(sum * 0.9) : Number((sum * 0.9).toFixed(8));
+      x.value = { min: opts.broad ? lower : sum };
+    }
     return x;
   });
   if (filters.length) query.stats = [{ type: "and", filters }];

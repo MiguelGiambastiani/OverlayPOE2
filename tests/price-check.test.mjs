@@ -466,7 +466,8 @@ Map contains 3(2-3) additional Rare Chests
   const mods = matchMods(it.mods, buildStatIndex({ result: [] }));
   assert.equal(mods[0].statId, "implicit.stat_3879011313");
   assert.equal(mods[1].statId, "pseudo.pseudo_number_of_uses_remaining");
-  assert.equal(mods[1].min, 10);
+  assert.equal(mods[1].min, 6);
+  assert.equal(mods[1].enabled, false);
   assert.equal(mods[2].statId, "explicit.stat_231864447");
 });
 
@@ -637,4 +638,74 @@ test("liga sincroniza mudanças locais e da outra janela sem substituir liga aus
     assert.deepEqual(changes, ["B", "A"]);
     assert.equal(pickLeague(["A", "B"], "C"), null);
   } finally { delete globalThis.window; delete globalThis.localStorage; }
+});
+
+test("mínimo decimal da regeneração é preservado em inglês e português", () => {
+  for (const [lang, mod, stat] of [
+    ["en", "20.4(18.1-23) Life Regeneration per second", "# Life Regeneration per second"],
+    ["pt", "20,4(18,1-23) de Vida Regenerada por segundo", "# de Vida Regenerada por segundo"],
+  ]) {
+    const item = parseItem(normalizeLang("Item Class: Boots\nRarity: Rare\nDread Spark\nLuxurious Slippers\n--------\nItem Level: 84\n--------\n" + mod, lang));
+    const index = buildStatIndex({ result: [{ id: "explicit", entries: [{ text: stat, id: "regen" }] }] });
+    const mods = matchMods(item.mods, index);
+    assert.equal(mods[0].min, 20.4);
+    mods[0].enabled = true;
+    assert.equal(buildQuery(item, mods).query.stats[0].filters[0].value.min, 20.4);
+    assert.equal(buildQuery(item, mods, { broad: true }).query.stats[0].filters[0].value.min, 18.36);
+  }
+});
+
+test("encaixes mostram a quantidade e usos de tablet seguem o item em pt-BR", () => {
+  const raw = "Classe do Item: Tablet\nRaridade: Raro\nTeste\nTablet\n--------\nSoquetes: S S\n--------\nNível do Item: 79\n--------\nRestam 6 utilizações";
+  const item = parseItem(normalizeLang(raw, "pt"));
+  assert.equal(item.props.find(p => p.label === "Sockets").text, "Sockets: 2");
+  const [uses] = matchMods(item.mods, new Map());
+  assert.equal(uses.min, 6);
+  uses.enabled = true;
+  assert.equal(buildQuery(item, [uses]).query.stats[0].filters[0].value.min, 6);
+});
+
+test("mercado exibe volume em unidades, marca os favoritos e ignora a aba atrasada", async () => {
+  const { initMarket } = await import("../src/market-ui.js");
+  const nodes = {};
+  const $ = id => nodes[id] ??= { value: "", addEventListener() {}, querySelectorAll: () => [] };
+  const mock = memoryStore();
+  mock.setItem("s:ui", "en");
+  mock.setItem("market:favs", '["Currency|exalted"]');
+  const json = data => ({ ok: true, json: async () => data });
+  let unblock, started;
+  const ready = new Promise(resolve => { started = resolve; });
+  const fetchFn = async url => {
+    if (url.endsWith("/leagues")) return json(["L"]);
+    const type = new URL(url).searchParams.get("type");
+    if (type === "Runes") {
+      started();
+      await new Promise(resolve => { unblock = resolve; });
+    }
+    return json({ lines: type === "Currency" ? [
+      { id: "chaos", primaryValue: 0.04 },
+      { id: "exalted", primaryValue: 0.01, volumePrimaryValue: 1 }
+    ] : [{ id: type, primaryValue: 1 }] });
+  };
+  const { setTimeout, setInterval } = globalThis;
+  try {
+    globalThis.localStorage = mock;
+    globalThis.document = { querySelector: $, querySelectorAll: () => [] };
+    globalThis.setTimeout = globalThis.setInterval = () => 0;
+    const market = initMarket({ fetchFn, $ });
+    await market.show("__fav");
+    assert.match($("mk-table").innerHTML, /class="star on"/);
+    assert.ok($("mk-table").innerHTML.includes('<td class="c-vol">100</td>'));
+    const slow = market.show("Runes");
+    await ready;
+    await market.show("Idols");
+    unblock();
+    await slow;
+    assert.match($("mk-table").innerHTML, /data-id="Idols"/);
+    assert.doesNotMatch($("mk-table").innerHTML, /data-id="Runes"/);
+  } finally {
+    Object.assign(globalThis, { setTimeout, setInterval });
+    delete globalThis.localStorage;
+    delete globalThis.document;
+  }
 });

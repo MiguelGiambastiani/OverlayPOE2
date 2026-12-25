@@ -139,15 +139,15 @@ export function initMarket({ fetchFn, $, nameSources }) {
   }
 
   function rowHtml(r, type) {
-    const on = favs.has(favKey(type, r.id));
+    const on = favs.has(favKey(r.type || type, r.id));
     const ch = r.change;
     const cls = ch == null ? "muted" : ch >= 0 ? "up" : "down";
     return `<tr class="r" data-id="${esc(r.id)}" data-type="${esc(r.type || type)}">
       <td class="c-item"><div class="it">${r.icon ? `<img src="${esc(r.icon)}" alt="" loading="lazy" />` : ""}<span title="${esc(r.name)}">${esc(r.name)}</span></div></td>
       <td class="c-price">${priceHtml(r)}</td>
-      <td class="c-vol">${esc(formatNum(refs && refs.chaos > 0 ? r.volume / refs.chaos : r.volume))}</td>
+      <td class="c-vol">${esc(formatNum(r.volume))}</td>
       <td class="c-his">${sparkSvg(r.spark, ch)}<span class="${cls}">${esc(formatChange(ch))}</span></td>
-      <td class="c-act"><button class="star${on ? " on" : ""}" title="${T("Favoritar")}">${on ? "★" : "☆"}</button></td></tr>`;
+      <td class="c-act"><button class="star${on ? " on" : ""}" aria-pressed="${on}" title="${T(on ? "Remover dos favoritos" : "Favoritar")}">${on ? "★" : "☆"}</button></td></tr>`;
   }
 
   function renderTable() {
@@ -158,7 +158,7 @@ export function initMarket({ fetchFn, $, nameSources }) {
     const body = rows.length ? rows.map((r) => rowHtml(r, current)).join("") : `<tr><td colspan="5" class="empty">${T("Nenhum item.")}</td></tr>`;
     $("mk-table").innerHTML = `<table class="mk"><thead><tr>
       <th class="c-item" data-sort="name">${T("Item")}${arrow("name")}</th><th class="c-price" data-sort="price">${T("Preço")}${arrow("price")}</th>
-      <th class="c-vol" data-sort="volume">${T("Volume 24h")}${arrow("volume")}</th><th class="c-his" data-sort="change">${T("Histórico")}${arrow("change")}</th><th class="c-act"></th></tr></thead><tbody>${body}</tbody></table>`;
+      <th class="c-vol" data-sort="volume" title="${T("Quantidade estimada negociada, em unidades")}">${T("Volume est.")}${arrow("volume")}</th><th class="c-his" data-sort="change">${T("Histórico")}${arrow("change")}</th><th class="c-act"></th></tr></thead><tbody>${body}</tbody></table>`;
   }
 
   async function load(type) {
