@@ -98,7 +98,7 @@ export function initMarket({ fetchFn, $, nameSources }) {
   const catIcon = (id) => { try { return localStorage.getItem(`market:cat2:${id}`) || ""; } catch { return ""; } };
   const icoHtml = (id) => (catIcon(id) ? `<img src="${esc(catIcon(id))}" alt="" />` : "◆");
   const paintIcons = () => typesBox.querySelectorAll(".sub").forEach((b) => (b.querySelector(".ico").innerHTML = icoHtml(b.dataset.mk)));
-  typesBox.innerHTML = MARKET_TYPES.map(([id, label]) => `<button class="sub" data-mk="${id}"><span class="ico"></span>${esc(label)}</button>`).join("");
+  typesBox.innerHTML = MARKET_TYPES.map(([id, label]) => `<button class="sub" data-mk="${id}"><span class="ico"></span>${esc(T(label))}</button>`).join("");
   paintIcons();
   // guarda o ícone do item mais negociado de cada categoria (uma vez só)
   function rememberIcon(type, rows) {
@@ -174,7 +174,7 @@ export function initMarket({ fetchFn, $, nameSources }) {
     current = type;
     setActive();
     const isFav = type === "__fav";
-    $("mk-title").textContent = isFav ? T("Favoritos") : (MARKET_TYPES.find((t) => t[0] === type) || [, type])[1];
+    $("mk-title").textContent = isFav ? T("Favoritos") : T(MARKET_TYPES.find(([id]) => id === type)?.[1] || type);
     $("mk-sub").textContent = "";
     $("mk-q").value = "";
     try {
@@ -260,7 +260,7 @@ export function initMarket({ fetchFn, $, nameSources }) {
         primaryNow = { icon: ov.primaryIcon };
         for (const r of ov.rows) if (ids.includes(r.id)) out.push({ ...r, icon: r.icon, _p: priceHtml(r) });
       }
-      $("home-favs").innerHTML = out.length ? out.slice(0, 8).map((r) => mini(r, r._p)).join("") : `<p class="muted">${T("Marque itens na página Market Prices.")}</p>`;
+      $("home-favs").innerHTML = out.length ? out.slice(0, 8).map((r) => mini(r, r._p)).join("") : `<p class="muted">${T("Marque itens na página de preços de mercado.")}</p>`;
     } catch {}
     if (job !== homeJob) return;
     // só itens que valem divines (>= 1 div) e com negociação relevante

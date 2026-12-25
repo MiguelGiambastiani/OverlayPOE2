@@ -7,21 +7,11 @@ const OVERVIEW_TTL = 15 * 60 * 1000;
 const LEAGUES_TTL = 6 * 60 * 60 * 1000;
 
 export const MARKET_TYPES = [
-  ["Currency", "Currency"],
-  ["Essences", "Essences"],
-  ["Delirium", "Delirium"],
-  ["Breach", "Breach"],
-  ["Abyss", "Abyss"],
-  ["AtziriTemple", "Atziri's Temple"],
-  ["Ritual", "Ritual"],
-  ["Fragments", "Fragments"],
-  ["Runes", "Runes"],
-  ["SoulCores", "Soul Cores"],
-  ["Idols", "Idols"],
-  ["UncutGems", "Uncut Gems"],
-  ["Expedition", "Expedition"],
-  ["LineageSupportGems", "Lineage Gems"],
-  ["Forgemarks", "Forgemarks"],
+  ["Currency", "Moedas"], ["Essences", "Essências"], ["Delirium", "Delírio"],
+  ["Breach", "Fenda"], ["Abyss", "Abismo"], ["AtziriTemple", "Templo de Atziri"],
+  ["Ritual", "Ritual"], ["Fragments", "Fragmentos"], ["Runes", "Runas"],
+  ["SoulCores", "Núcleos de Alma"], ["Idols", "Ídolos"], ["UncutGems", "Gemas Brutas"],
+  ["Expedition", "Expedição"], ["LineageSupportGems", "Gemas de Linhagem"], ["Forgemarks", "Marcas de Forja"],
 ];
 
 export function iconUrl(src) {

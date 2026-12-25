@@ -80,7 +80,7 @@ export function listingFlags(item) {
   const kinds = new Set(listingMods(it).map((m) => m.kind));
   const out = [];
   const socks = Array.isArray(it.sockets) ? it.sockets.length : 0;
-  if (socks) out.push({ key: "sock", text: `◇${socks}`, title: `${socks} sockets` });
+  if (socks) out.push({ key: "sock", text: `◇${socks}`, title: T("Encaixes: {n}", { n: socks }) });
   if (it.corrupted) out.push({ key: "corrupted", text: "C", title: T("Corrompido") });
   if (it.duplicated) out.push({ key: "mirrored", text: "E", title: T("Espelhado") });
   if (it.fractured || kinds.has("fractured")) out.push({ key: "fractured", text: "F", title: T("Tem mod fractured") });
@@ -109,4 +109,11 @@ export function modCountText(rows) {
   let t = T(list.length === 1 ? "{n} modificador" : "{n} modificadores", { n: list.length });
   if (p + s === list.length) t += ` · ${p} ${T(p === 1 ? "prefixo" : "prefixos")} · ${s} ${T(s === 1 ? "sufixo" : "sufixos")}`;
   return t;
+}
+
+const propertyNames = { "Item Level": "Nível do Item", "Requires Level": "Requer Nível", Quality: "Qualidade" };
+export function propertyLabel(p) {
+  if (p.label === "Sockets") return T("Encaixes: {n}", { n: p.value });
+  const label = Object.hasOwn(propertyNames, p.label) && propertyNames[p.label];
+  return label ? p.text.replace(p.label, T(label)) : p.text;
 }

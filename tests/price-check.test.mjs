@@ -709,3 +709,45 @@ test("mercado exibe volume em unidades, marca os favoritos e ignora a aba atrasa
     delete globalThis.document;
   }
 });
+
+test("sessão fica fora dos dados públicos e da busca em ambos os idiomas", async () => {
+  const { createTradeClient } = await import("../src/lib/trade.js");
+  for (const lang of ["pt", "en"]) {
+    const storage = memoryStore();
+    storage.setItem("s:poesessid", "abcdefghijklmnop");
+    const calls = [];
+    const client = createTradeClient(async (url, init) => {
+      calls.push({ url, cookie: init.headers.Cookie });
+      return { ok: true, status: 200, json: async () => ({ result: [] }) };
+    }, storage, { lang: () => lang });
+    await Promise.all([client.stats(), client.items(), client.filters(), client.leagues(), client.nameSources()]);
+    await client.search("Standard", {});
+    assert.ok(calls.every(c => c.cookie === undefined));
+    await client.listings("id", ["one"]);
+    assert.equal(calls.at(-1).cookie, "POESESSID=abcdefghijklmnop");
+    storage.removeItem("s:poesessid");
+    await client.listings("id", ["two"]);
+    assert.equal(calls.at(-1).cookie, undefined);
+  }
+});
+
+test("rótulos de equipamento e categorias mudam de idioma, IDs permanecem estáveis", async () => {
+  const { propertyLabel } = await import("../src/lib/format.js");
+  const { MARKET_TYPES } = await import("../src/lib/market.js");
+  const level = { label: "Item Level", text: "Item Level: 84" };
+  const sockets = { label: "Sockets", value: 2 };
+  const names = () => Object.fromEntries(MARKET_TYPES.map(([id, label]) => [id, T(label)]));
+  assert.equal(propertyLabel(level), "Nível do Item: 84");
+  assert.equal(propertyLabel(sockets), "Encaixes: 2");
+  assert.equal(names().Currency, "Moedas");
+  assert.equal(names().AtziriTemple, "Templo de Atziri");
+  globalThis.localStorage = memoryStore();
+  localStorage.setItem("s:ui", "en");
+  try {
+    assert.equal(propertyLabel(level), "Item Level: 84");
+    assert.equal(propertyLabel(sockets), "Sockets: 2");
+    assert.equal(names().Currency, "Currency");
+    assert.equal(names().AtziriTemple, "Atziri's Temple");
+    assert.equal(names().SoulCores, "Soul Cores");
+  } finally { delete globalThis.localStorage; }
+});

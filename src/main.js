@@ -1,15 +1,15 @@
 import { clearOldDiagnostics, recordCounts } from "./lib/diagnostics.js";
-clearOldDiagnostics(localStorage);
 import { parseItem, buildStatIndex, matchMods, findBaseType, cleanMarkup, buildFilterIndex, matchProps, resolveBase, mergeSameStat, normalizeLang } from "./lib/parser.js";
 import { buildQuery, shouldAutoSearch, applyQuickSearch } from "./lib/query.js";
 import { createTradeClient, baseTypesFrom, defaultLeague } from "./lib/trade.js";
-import { modText, timeAgo, listingMods, listingFlags, modCountText } from "./lib/format.js";
+import { propertyLabel, modText, timeAgo, listingMods, listingFlags, modCountText } from "./lib/format.js";
 import { OPTIONS, getSetting, setSetting, fillSelect, fillLeagueSelect } from "./lib/settings.js";
 import { createMarketClient, sparkSvg, formatNum, formatChange } from "./lib/market.js";
 import { loadNames, reverseNames, norm } from "./lib/names.js";
 import { parseStack, findMarketItem, getRefs, pickCurrency } from "./lib/pricecard.js";
 import { T, Tmsg, translateDom, reloadOnUiChange, followGameLanguage } from "./lib/i18n.js";
 
+clearOldDiagnostics(localStorage);
 followGameLanguage(); // o price check fala o idioma do jogo
 translateDom();
 reloadOnUiChange();
@@ -253,7 +253,7 @@ async function showMarketCard(item, text, { row, ov, league, refs }, id) {
 }
 
 const KIND_TAG = { desecrated: "DES", fractured: "FRAC", crafted: "CRAFT" };
-const KIND_NAME = { desecrated: "Desecrated", fractured: "Fractured", crafted: "Crafted" };
+const KIND_NAME = { desecrated: "Desecrado", fractured: "Fraturado", crafted: "Criado" };
 
 const HEAD_LABELS = new Set(["Quality", "Sockets", "Item Level", "Requires Level"]);
 const isWaystoneItem = (it) => /^Waystone\b/i.test(it.baseTypeRaw || it.baseType || "");
@@ -275,12 +275,13 @@ function renderLines() {
   const propCell = ([p, i], full) => {
     const end = p.enabled && p.min !== null ? `<input class="min" type="number" step="any" data-pmin="${i}" value="${p.min}" title="${T("Valor mínimo")}" />` : "";
     const title = T(p.filterId ? "Clique para pesquisar por este status" : "O trade não tem filtro para este status");
-    const label = p.label === "Sockets" ? T("Encaixes: {n}", { n: p.value }) : p.text;
+    const label = propertyLabel(p);
     return `<div class="line k-prop hc${full ? " full" : ""}${p.filterId ? " can" : ""}${p.enabled ? " on" : ""}" data-p="${i}" title="${title}"><span class="lt">${esc(label)}</span><span class="lend">${end}</span></div>`;
   };
   const rarityOk = ["Rare", "Magic", "Normal"].includes(it.rarity) && it.ilvl !== null;
+  const rarity = T(({ Rare: "Raro", Magic: "Mágico", Normal: "Normal" })[it.rarity] || it.rarity);
   const rarityCell = rarityOk
-    ? `<div class="line k-prop hc can${isWaystoneItem(it) ? " full rar-c" : ""}${state.rarityOn ? " on" : ""}" data-rar="1" title="${esc(T("Marcado: só {r}. Desmarcado: qualquer raridade que não seja única.", { r: it.rarity }))}"><span class="lt">Rarity: ${esc(it.rarity)}</span><span class="lend"></span></div>`
+    ? `<div class="line k-prop hc can${isWaystoneItem(it) ? " full rar-c" : ""}${state.rarityOn ? " on" : ""}" data-rar="1" title="${esc(T("Marcado: só {r}. Desmarcado: qualquer raridade que não seja única.", { r: rarity }))}"><span class="lt">${T("Raridade")}: ${esc(rarity)}</span><span class="lend"></span></div>`
     : "";
   const left = [rarityCell, head.Quality && propCell(head.Quality)].filter(Boolean);
   const right = [head["Requires Level"] && propCell(head["Requires Level"]), head["Item Level"] && propCell(head["Item Level"])].filter(Boolean);
@@ -301,17 +302,17 @@ function renderLines() {
     if (KIND_TAG[m.kind]) {
       const tog = m.normalId ? " tog" : "";
       const off = m.asNormal ? " off" : "";
-      const name = KIND_NAME[m.kind];
+      const name = T(KIND_NAME[m.kind]);
       const title = m.normalId
         ? (m.asNormal ? T("{n}: pesquisando como mod normal. Clique para pesquisar só {n}.", { n: name }) : T("{n}: clique para pesquisar como mod normal (qualquer um).", { n: name }))
         : name;
       badge = `<span class="kb k-${m.kind}${tog}${off}" data-toggle="${i}" title="${esc(title)}">${KIND_TAG[m.kind]}</span>`;
     }
-    const roll = m.range ? `Roll ${fmt(m.range[0])}–${fmt(m.range[1])}` : "";
+    const roll = m.range ? `${T("Faixa")} ${fmt(m.range[0])}–${fmt(m.range[1])}` : "";
     const end = m.enabled && m.min !== null
       ? `<input class="min" type="number" step="any" data-min="${i}" value="${m.min}" title="${esc(T("Valor mínimo. {r}", { r: roll }))}" />`
       : m.range ? `<span class="rng">${fmt(m.range[0])}–${fmt(m.range[1])}</span>` : "";
-    html += `<div class="line k-${esc(m.kind)}${m.statId ? " can" : ""}${m.enabled ? " on" : ""}" data-i="${i}"><span class="lside">${tier}${badge}</span><span class="lt">${esc(m.text)}</span><span class="lend">${end}</span></div>`;
+    html += `<div class="line k-${esc(m.kind)}${m.statId ? " can" : ""}${m.enabled ? " on" : ""}" data-i="${i}"><span class="lside">${tier}${badge}</span><span class="lt">${esc(m.presetId ? m.value + " " + T(m.value === 1 ? "uso restante" : "usos restantes") : m.text)}</span><span class="lend">${end}</span></div>`;
   });
   el.lines.innerHTML = html;
 }
@@ -505,8 +506,11 @@ el.results.addEventListener("mouseleave", () => { el.tip.hidden = true; });
 
 /* ---------- eventos gerais ---------- */
 tauri.app.getVersion().then((v) => { $("version").textContent = `v${v}`; });
-tauri.event.listen("update-status", (e) => setStatus(Tmsg(e.payload)));
-tauri.event.listen("price-check", () => { runPriceCheck(); });
+tauri.event.listen("price-check", runPriceCheck);
+tauri.event.listen("price-empty", () => {
+  invalidate();
+  setStatus(T("Nenhum item copiado. Passe o mouse sobre o item e use o atalho."));
+});
 function closePanel() { invalidate(); win.hide(); }
 $("hide").addEventListener("click", closePanel);
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePanel(); });

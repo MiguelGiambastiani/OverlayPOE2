@@ -15,6 +15,7 @@ Deixe o jogo em **Janela sem bordas** (Windowed Fullscreen) para o overlay apare
 | --- | --- |
 | `Alt + E` | Price check: copia o item sob o mouse e abre o overlay (só aparece se for um item) |
 | `Ctrl + Shift + Espaço` | Abrir / fechar o menu |
+| `Ctrl + Shift + O` | Alternar a passagem de cliques pelo menu |
 | `Esc` | Ocultar o overlay |
 
 O ícone na bandeja do Windows tem as opções de mostrar/ocultar, procurar atualizações e sair.
@@ -29,7 +30,9 @@ O atalho envia um único `Ctrl + Alt + C` ao jogo, a cópia avançada que traz o
 
 Os atalhos podem ser trocados no menu, em **Atalhos**.
 
-Testes da leitura do item e da busca: `node --test tests/price-check.test.mjs`.
+O Alt+E verifica o título da janela do jogo no Windows e aguarda uma nova cópia antes de ler a área de transferência. Ao trocar de liga, consulte o item de novo para evitar misturar cotações. Os diagnósticos incluem apenas versão, idiomas, registro dos atalhos e contagens da pesquisa.
+
+Execute `node --test tests/price-check.test.mjs tests/panel.test.mjs` para testar leitura, busca, mercado e interface com eventos simulados.
 
 ## Como uma versão nova é publicada
 

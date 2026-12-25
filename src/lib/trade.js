@@ -24,8 +24,8 @@ export function createTradeClient(fetchFn, storage, opts = {}) {
     }
   }
 
-  async function request(url, init = {}) {
-    const res = await fetchFn(url, { ...init, headers: { ...headers, ...sessionHeaders(), ...(init.headers || {}) } });
+  async function request(url, init = {}, authenticated = false) {
+    const res = await fetchFn(url, { ...init, headers: { ...headers, ...(authenticated ? sessionHeaders() : {}), ...(init.headers || {}) } });
     if (res.status === 429) {
       const wait = res.headers.get("retry-after");
       const err = new Error(T("Muitas consultas ao trade. Espere {w} s e tente de novo.", { w: wait || T("alguns") }));
@@ -141,13 +141,13 @@ export function createTradeClient(fetchFn, storage, opts = {}) {
           "X-Requested-With": "XMLHttpRequest",
         },
         body: JSON.stringify({ token }),
-      });
+      }, true);
     },
 
     async listings(searchId, ids) {
       if (!ids.length) return [];
       const batch = ids.slice(0, 10).join(",");
-      const data = await request(`${await base()}/fetch/${batch}?query=${searchId}&realm=poe2`);
+      const data = await request(`${await base()}/fetch/${batch}?query=${searchId}&realm=poe2`, {}, true);
       return data.result || [];
     },
   };

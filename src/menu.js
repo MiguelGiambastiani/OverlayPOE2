@@ -12,7 +12,7 @@ import { initMarket } from "./market-ui.js";
 import { T, Tmsg, uiLang, translateDom, reloadOnUiChange } from "./lib/i18n.js";
 translateDom();
 reloadOnUiChange();
-const titles = { home: T("Início"), market: "Market Prices", options: T("Opções") };
+const titles = { home: T("Início"), market: T("Preços de mercado"), options: T("Opções") };
 const market = initMarket({ fetchFn: (url, init) => tauri.http.fetch(url, init), $, nameSources: () => trade.nameSources() });
 let marketLoaded = false;
 document.querySelectorAll(".rbtn").forEach((btn) =>
@@ -258,7 +258,7 @@ $("s-lang").addEventListener("change", () => {
 $("test-lang").addEventListener("click", async () => {
   $("lang-msg").textContent = T("Testando…");
   try {
-    const { base, tried } = await trade.probePt();
+    const { base } = await trade.probePt();
     $("lang-msg").textContent = T("Funcionou: {b}", { b: base });
   } catch (e) {
     $("lang-msg").textContent = String(e.message || e);

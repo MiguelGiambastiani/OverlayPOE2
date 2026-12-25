@@ -6,12 +6,10 @@ use tauri::{
     tray::TrayIconBuilder,
     AppHandle, Emitter, Manager,
 };
-use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 use tauri_plugin_updater::UpdaterExt;
 
 const MENU: &str = "menu";
-const OVERLAY: &str = "overlay";
 
 /// Atalhos atuais (o menu pode trocá-los em tempo de execução).
 struct Shortcuts {
@@ -80,6 +78,44 @@ mod fg {
         pid == std::process::id()
     }
 
+    // Título observado no cliente do PoE2 para Windows.
+    // Verificamos a janela pelo Windows, sem ler memória nem arquivos do jogo.
+    pub fn is_game(h: isize) -> bool {
+        use windows_sys::Win32::UI::WindowsAndMessaging::GetWindowTextW;
+        if h == 0 || is_own(h) {
+            return false;
+        }
+        let mut text = [0u16; 128];
+        let len = unsafe { GetWindowTextW(h as _, text.as_mut_ptr(), text.len() as i32) };
+        len > 0 && text[..len as usize].iter().copied().eq("Path of Exile 2".encode_utf16())
+    }
+
+    pub fn is_price_window(app: &tauri::AppHandle, active: isize) -> bool {
+        use tauri::Manager;
+        app.get_webview_window("overlay")
+            .and_then(|win| win.hwnd().ok())
+            .is_some_and(|h| h.0 as isize == active)
+    }
+
+    pub fn clipboard_sequence() -> u32 {
+        unsafe { windows_sys::Win32::System::DataExchange::GetClipboardSequenceNumber() }
+    }
+
+    // Ao remover TOPMOST, o Windows pode manter a janela acima da janela ativa.
+    // Coloca o menu imediatamente depois dela sem mudar foco, tamanho ou posição.
+    pub fn lower_menu(h: isize, active: isize) {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            SetWindowPos, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOOWNERZORDER,
+        };
+        let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER;
+        if h == 0 || active == 0 || current() != active || is_own(active) {
+            return;
+        }
+        unsafe {
+            SetWindowPos(h as _, active as _, 0, 0, 0, 0, flags);
+        }
+    }
+
     pub fn focus(h: isize) {
         unsafe {
             SetForegroundWindow(h as _);
@@ -108,6 +144,9 @@ mod fg {
     pub fn is_own(_h: isize) -> bool {
         false
     }
+    pub fn is_game(_h: isize) -> bool { false }
+    pub fn is_price_window(_app: &tauri::AppHandle, _active: isize) -> bool { false }
+    pub fn clipboard_sequence() -> u32 { 0 }
     pub fn focus(_h: isize) {}
     pub fn no_activate(_h: isize, _on: bool) {}
 }
@@ -136,35 +175,44 @@ fn send_copy() {}
 /// Copia o item sob o mouse e avisa a interface para ler a área de transferência.
 /// Quem decide mostrar a janela é a interface: só aparece se de fato veio um item.
 fn price_check(app: AppHandle) {
+    let active = fg::current();
+    let game = app.state::<GameWindow>();
+    let target = if fg::is_game(active) {
+        *game.0.lock().unwrap() = active;
+        active
+    } else if fg::is_own(active) && fg::is_price_window(&app, active)
+    {
+        *game.0.lock().unwrap()
+    } else {
+        return;
+    };
+    if !fg::is_game(target) {
+        return;
+    }
     std::thread::spawn(move || {
-        let game = app.state::<GameWindow>();
-        let now = fg::current();
-        if now != 0 && !fg::is_own(now) {
-            *game.0.lock().unwrap() = now;
-        } else {
-            // O overlay está com o foco: o Ctrl+Alt+C iria para ele e não para o jogo.
-            // Devolve o foco ao jogo; se não der, esconde o overlay um instante.
-            let g = *game.0.lock().unwrap();
-            if g != 0 {
-                fg::focus(g);
-                std::thread::sleep(std::time::Duration::from_millis(120));
+        if active != target {
+            if fg::current() != active {
+                return;
             }
-            if fg::is_own(fg::current()) {
-                if let Some(win) = app.get_webview_window(OVERLAY) {
-                    let _ = win.hide();
-                }
-                std::thread::sleep(std::time::Duration::from_millis(150));
-            }
+            fg::focus(target);
+            std::thread::sleep(std::time::Duration::from_millis(120));
         }
-        let _ = app.clipboard().write_text("");
-        std::thread::sleep(std::time::Duration::from_millis(40));
+        // Não limpar a área de transferência. Só ler se houve uma cópia nova.
+        let before = fg::clipboard_sequence();
+        if before == 0 || !fg::is_game(target) || fg::current() != target {
+            return;
+        }
         send_copy();
         std::thread::sleep(std::time::Duration::from_millis(150));
-        let _ = app.emit("price-check", ());
+        let after = fg::clipboard_sequence();
+        if fg::current() == target && after != 0 && before != after {
+            let _ = app.emit("price-check", ());
+        } else if fg::current() == target {
+            let _ = app.emit("price-empty", ());
+        }
     });
 }
 
-/// Depois de mostrar o overlay, devolve o teclado ao jogo (o overlay só pega o foco se você clicar nele).
 /// Abre a página de login do pathofexile.com numa janela própria e devolve o cookie POESESSID
 /// assim que o usuário terminar de entrar (a senha nunca passa pelo overlay).
 #[tauri::command]
@@ -213,7 +261,7 @@ async fn poe_login(app: AppHandle) -> Result<String, String> {
 #[tauri::command]
 fn restore_game_focus(app: AppHandle) {
     let g = *app.state::<GameWindow>().0.lock().unwrap();
-    if g != 0 {
+    if fg::is_price_window(&app, fg::current()) && fg::is_game(g) {
         fg::focus(g);
     }
 }
@@ -358,18 +406,6 @@ async fn install_update(app: AppHandle) -> Result<(), String> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        // Menu grande: só fica por cima enquanto tem o foco; ao clicar em outro programa (Discord, navegador) vai para trás.
-        .on_window_event(|window, event| {
-            if window.label() == MENU {
-                if let tauri::WindowEvent::Focused(focused) = event {
-                    // em click-through o menu fica sempre por cima
-                    let ct = window.app_handle().state::<ClickThrough>().0.load(Ordering::SeqCst);
-                    if !ct {
-                        let _ = window.set_always_on_top(*focused);
-                    }
-                }
-            }
-        })
         .manage(Shortcuts {
             price: Mutex::new(default_price()),
             menu: Mutex::new(default_menu()),
@@ -425,36 +461,48 @@ pub fn run() {
             let _ = app.global_shortcut().register(m);
             let _ = app.global_shortcut().register(click_through_shortcut());
 
-            // O menu só fica por cima enquanto o foco está num programa do próprio overlay.
+            // Uma única rotina decide quando o menu precisa sair da frente.
             // Em vez de depender dos eventos de foco (pouco confiáveis com WebView2), olha a janela ativa do Windows.
             #[cfg(windows)]
             {
                 let handle = app.handle().clone();
                 std::thread::spawn(move || {
-                    let mut top = false;
-                    let mut pending = 0u8;
+                    let mut last = None;
+                    let mut candidate = None;
                     loop {
                         std::thread::sleep(std::time::Duration::from_millis(150));
-                        if handle.state::<ClickThrough>().0.load(Ordering::SeqCst) {
-                            top = true;
-                            pending = 0;
-                            continue;
-                        }
                         let Some(win) = handle.get_webview_window(MENU) else { continue };
-                        if !win.is_visible().unwrap_or(false) {
+                        if handle.state::<ClickThrough>().0.load(Ordering::SeqCst)
+                            || !win.is_visible().unwrap_or(false) || win.is_minimized().unwrap_or(false)
+                        {
+                            last = None;
+                            candidate = None;
                             continue;
                         }
-                        let want = fg::is_own(fg::current());
-                        if want == top {
-                            pending = 0;
-                        } else {
-                            pending += 1;
-                            if pending >= 2 {
-                                let _ = win.set_always_on_top(want);
-                                top = want;
-                                pending = 0;
-                            }
+                        let active = fg::current();
+                        if active == 0 {
+                            candidate = None;
+                            continue;
                         }
+                        // Só o próprio menu precisa de prioridade. O price check é independente.
+                        let Ok(hwnd) = win.hwnd() else { continue };
+                        let menu = hwnd.0 as isize;
+                        let want = active == menu;
+                        let state = (active, want);
+                        if candidate != Some(state) {
+                            candidate = Some(state);
+                            continue;
+                        }
+                        if last == Some(want) || handle.state::<ClickThrough>().0.load(Ordering::SeqCst) {
+                            continue;
+                        }
+                        if win.set_always_on_top(want).is_err() {
+                            continue;
+                        }
+                        if !want && !fg::is_own(active) {
+                            fg::lower_menu(menu, active);
+                        }
+                        last = Some(want);
                     }
                 });
             }
