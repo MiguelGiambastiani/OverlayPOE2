@@ -6,7 +6,7 @@ test("Alt+E sem cópia, troca de item, foco e avisos do atualizador", async () =
   const elements = new Map();
   function element(id) {
     if (!elements.has(id)) elements.set(id, {
-      style: {}, addEventListener(name, fn) { this[name] = fn; }, getBoundingClientRect: () => ({ height: 200 }),
+      style: {}, querySelector: () => null, addEventListener(name, fn) { this[name] = fn; }, getBoundingClientRect: () => ({ height: 200 }),
     });
     return elements.get(id);
   }
@@ -76,6 +76,7 @@ test("Alt+E sem cópia, troca de item, foco e avisos do atualizador", async () =
     assert.equal(element("mcard").hidden, true);
     assert.equal(element("card").hidden, false);
     assert.match(element("lines").innerHTML, /Nível do Item: 81/);
+    assert.equal(element("extra").hidden, true);
     const status = element("status").textContent;
     assert.match(status, /Liga A/);
     events.get("update-status")?.({ payload: "Você está na versão mais recente." });
@@ -87,15 +88,25 @@ test("Alt+E sem cópia, troca de item, foco e avisos do atualizador", async () =
     clipboard = "Classe do Item: Anéis\nRaridade: Raro\nTeste\nAnel Prismático\n--------\nNível do Item: 79\n--------\n+9% a todas as resistências elementais (implicit)\n--------\n+36% à resistência a dano elétrico\n+34% à resistência a dano de fogo (crafted)";
     await price();
     const lines = element("lines");
-    const toggle = checked => lines.change({ target: { dataset: { elemental: "toggle" }, checked } });
-    assert.match(lines.innerHTML, /Total de resistências elementais/);
-    assert.match(lines.innerHTML, /97%/);
+    const extra = element("extra-filters");
+    const toggle = checked => extra.change({ target: { dataset: { elemental: "toggle" }, checked } });
+    assert.equal(element("extra").hidden, false);
+    assert.equal(element("extra").open, false);
+    element("extra").open = true;
+    assert.doesNotMatch(lines.innerHTML, /Total de resistências elementais/);
+    assert.match(extra.innerHTML, /Total de resistências elementais/);
+    assert.match(extra.innerHTML, /97%/);
     assert.equal(queries.at(-1).stats[0].filters.length, 2);
     toggle(true);
     assert.equal(element("results").hidden, true);
-    assert.match(lines.innerHTML, /value="97"/);
-    assert.doesNotMatch(lines.innerHTML, /dano elétrico/);
-    lines.input({ target: { dataset: { elemental: "min" }, value: "70" } });
+    assert.match(extra.innerHTML, /value="97"/);
+    assert.match(lines.innerHTML, /36% à resistência a dano elétrico/);
+    assert.match(lines.innerHTML, /34% à resistência a dano de fogo/);
+    assert.equal(lines.innerHTML.match(/ covered/g).length, 3);
+    assert.doesNotMatch(lines.innerHTML, /data-min=/);
+    extra.input({ target: { dataset: { elemental: "min" }, value: "70" } });
+    element("extra").open = false;
+    assert.equal(element("extra-active").hidden, false);
     element("search").click();
     await new Promise(resolve => setTimeout(resolve, 1600));
     assert.deepEqual(queries.at(-1).stats[0].filters, [
@@ -106,7 +117,8 @@ test("Alt+E sem cópia, troca de item, foco e avisos do atualizador", async () =
     assert.match(lines.innerHTML, /value="34"/);
     await price();
     assert.equal(queries.at(-1).stats[0].filters.length, 2);
-    assert.doesNotMatch(lines.innerHTML, /data-elemental="min"/);
+    assert.equal(element("extra").open, false);
+    assert.doesNotMatch(extra.innerHTML, /data-elemental="min"/);
   } finally {
     delete globalThis.window;
     delete globalThis.document;

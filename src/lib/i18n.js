@@ -13,6 +13,9 @@ export function uiLang() {
 }
 
 const EN = {
+  "Mais opções": "More options",
+  "Total elemental ativo": "Elemental total active",
+  "Incluído no total de resistências elementais": "Included in total elemental resistance",
   "Total de resistências elementais": "Total Elemental Resistance",
   "Soma fogo, frio e raio. Desmarque para restaurar os filtros individuais.": "Adds fire, cold and lightning. Uncheck to restore individual filters.",
   "Mínimo de resistência elemental total": "Minimum total elemental resistance",

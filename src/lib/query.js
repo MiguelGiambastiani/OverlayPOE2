@@ -16,7 +16,7 @@ const ELEMENTS = new Map([
 
 export function elementCount(mod) {
   const id = mod.statId?.match(/\.stat_(\d+)$/)?.[1];
-  return ELEMENTS.get(id) || 0;
+  return ELEMENTS.get(id) || mod.elements || 0;
 }
 
 export function elementalTotal(mods) {

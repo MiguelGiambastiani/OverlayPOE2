@@ -40,7 +40,17 @@
 .line.on { background: rgba(120, 120, 200, 0.32); outline: 1px solid rgba(160, 160, 255, 0.55); }
 .line.on .lt { color: #fff; }
 .line input.min { width: 54px; }
-.line.elemental { grid-template-columns: 1fr auto; margin-bottom: 5px; color: var(--gold); border: 1px solid var(--border); }
+.extra { margin: 1px 8px; }
+.extra summary { display: flex; justify-content: center; align-items: center; gap: 7px; padding: 3px 0; color: var(--gold); font-size: 11px; cursor: pointer; list-style: none; }
+.extra summary::-webkit-details-marker { display: none; }
+.extra summary::after { content: ""; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
+.extra[open] summary::after { transform: translateY(2px) rotate(225deg); }
+.extra summary:hover, .extra summary:focus-visible { color: var(--text); }
+#extra-active { color: var(--good); }
+.extra[open] #extra-active { display: none; }
+.line.covered { background: rgba(217,167,74,0.05); }
+.line.covered .lend { color: var(--gold); font-size: 11px; }
+.line.elemental { grid-template-columns: 1fr auto; margin: 2px 0 5px; color: var(--gold); border: 1px solid var(--border); }
 .elemental label { display: flex; align-items: center; gap: 6px; padding: 2px 0; cursor: pointer; }
 .elemental input[type=checkbox] { accent-color: var(--gold); cursor: pointer; }
 .elemental strong { margin-left: auto; padding-right: 4px; color: var(--text); }

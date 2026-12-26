@@ -139,6 +139,9 @@ async function runPriceCheck() {
   }
   state.item = item;
   state.elemental = { enabled: false, total: elementalTotal(state.mods), min: null };
+  $("extra").open = false;
+  $("extra").hidden = !state.mods.some(m => !m.hidden && elementCount(m));
+  renderExtra();
   addHeadProps(item);
   const quick = !shouldAutoSearch(item);
   if (quick) applyQuickSearch(item, state.mods, state.props); // pesquisa rápida: já marca o que importa
@@ -272,6 +275,18 @@ function addHeadProps(item) {
   state.props = state.props.concat(matchProps(extra, { byLabel: new Map(), categories: new Map() }));
 }
 
+function renderExtra() {
+  const res = state.elemental;
+  $("extra-active").hidden = !res.enabled;
+  $("extra-active").textContent = T("Total elemental ativo");
+  const hint = T("Soma fogo, frio e raio. Desmarque para restaurar os filtros individuais.");
+  $("extra-filters").innerHTML = $("extra").hidden ? "" :
+    `<div class="line elemental${res.enabled ? " on" : ""}" title="${esc(hint)}">
+      <label><input type="checkbox" data-elemental="toggle" ${res.enabled ? "checked" : ""} />${esc(T("Total de resistências elementais"))} <strong>${res.total}%</strong></label>
+      ${res.enabled ? `<input class="min" type="number" step="any" data-elemental="min" aria-label="${T("Mínimo de resistência elemental total")}" value="${res.min ?? res.total}" />` : ""}
+    </div>`;
+}
+
 function renderLines() {
   const it = state.item;
   const head = {};
@@ -297,24 +312,16 @@ function renderLines() {
   let prev = null;
   if (rest.length) html += `<div class="headgrid propgrid">${rest.map((r) => propCell(r)).join("")}</div>`;
   if (rest.length && state.mods.length) html += `<div class="sep"></div>`;
-  const res = state.elemental;
-  if (res.total > 0) {
-    const label = T("Total de resistências elementais");
-    const hint = T("Soma fogo, frio e raio. Desmarque para restaurar os filtros individuais.");
-    html += `<div class="line elemental${res.enabled ? " on" : ""}" title="${esc(hint)}">
-      <label><input type="checkbox" data-elemental="toggle" ${res.enabled ? "checked" : ""} />${esc(label)} <strong>${res.total}%</strong></label>
-      ${res.enabled ? `<input class="min" type="number" step="any" data-elemental="min" aria-label="${T("Mínimo de resistência elemental total")}" value="${res.min ?? res.total}" />` : ""}
-    </div>`;
-  }
   state.mods.forEach((m, i) => {
-    if (m.hidden || (res.enabled && elementCount(m))) return;
+    if (m.hidden) return;
+    const covered = state.elemental.enabled && elementCount(m) > 0;
     const g = groupOf(m.kind);
     if (prev !== null && g !== prev) html += `<div class="sep"></div>`;
     prev = g;
     const tier = m.tier ? `<span class="tier ${m.affix || ""} t${Math.min(m.tier, 9)}" title="${esc(m.modName || "")} · tier ${m.tier}">${m.tierLabel || `${m.affix || ""}${m.tier}`}</span>` : "";
     let badge = "";
     if (KIND_TAG[m.kind]) {
-      const tog = m.normalId ? " tog" : "";
+      const tog = m.normalId && !covered ? " tog" : "";
       const off = m.asNormal ? " off" : "";
       const name = T(KIND_NAME[m.kind]);
       const title = m.normalId
@@ -323,10 +330,12 @@ function renderLines() {
       badge = `<span class="kb k-${m.kind}${tog}${off}" data-toggle="${i}" title="${esc(title)}">${KIND_TAG[m.kind]}</span>`;
     }
     const roll = m.range ? `${T("Faixa")} ${fmt(m.range[0])}–${fmt(m.range[1])}` : "";
-    const end = m.enabled && m.min !== null
+    const end = covered ? "Σ" : m.enabled && m.min !== null
       ? `<input class="min" type="number" step="any" data-min="${i}" value="${m.min}" title="${esc(T("Valor mínimo. {r}", { r: roll }))}" />`
       : m.range ? `<span class="rng">${fmt(m.range[0])}–${fmt(m.range[1])}</span>` : "";
-    html += `<div class="line k-${esc(m.kind)}${m.statId ? " can" : ""}${m.enabled ? " on" : ""}" data-i="${i}"><span class="lside">${tier}${badge}</span><span class="lt">${esc(m.presetId ? m.value + " " + T(m.value === 1 ? "uso restante" : "usos restantes") : m.text)}</span><span class="lend">${end}</span></div>`;
+    const classes = covered ? " covered" : (m.statId ? " can" : "") + (m.enabled ? " on" : "");
+    const info = covered ? ` title="${T("Incluído no total de resistências elementais")}"` : "";
+    html += `<div class="line k-${esc(m.kind)}${classes}" data-i="${i}"${info}><span class="lside">${tier}${badge}</span><span class="lt">${esc(m.presetId ? m.value + " " + T(m.value === 1 ? "uso restante" : "usos restantes") : m.text)}</span><span class="lend">${end}</span></div>`;
   });
   el.lines.innerHTML = html;
 }
@@ -374,22 +383,27 @@ function elementalChanged() {
   state.listings = [];
   setStatus(T("Filtros alterados. Clique em Pesquisar."));
 }
-el.lines.addEventListener("change", (e) => {
+$("extra-filters").addEventListener("change", (e) => {
   if (e.target.dataset.elemental !== "toggle" || !state.item) return;
   state.elemental.enabled = e.target.checked;
   elementalChanged();
+  renderExtra();
+  $("extra-filters").querySelector("input[type=checkbox]")?.focus({ preventScroll: true });
   renderLines();
   if (autoSearching) scheduleSearch(1500);
 });
-el.lines.addEventListener("input", (e) => {
+$("extra-filters").addEventListener("input", (e) => {
   const t = e.target;
   const value = t.value === "" ? null : Number(t.value);
   if (t.dataset.elemental === "min" && state.item) {
     state.elemental.min = value;
     elementalChanged();
     if (autoSearching) scheduleSearch(1500);
-    return;
   }
+});
+el.lines.addEventListener("input", (e) => {
+  const t = e.target;
+  const value = t.value === "" ? null : Number(t.value);
   if (t.dataset.pmin !== undefined) state.props[Number(t.dataset.pmin)].min = value;
   else if (t.dataset.min !== undefined) state.mods[Number(t.dataset.min)].min = value;
   else return;

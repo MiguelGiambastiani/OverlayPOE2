@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mergeSameStat, parseItem, buildStatIndex, matchMods, findBaseType, cleanMarkup } from "../src/lib/parser.js";
-import { buildQuery, shouldAutoSearch, priceText, elementalTotal } from "../src/lib/query.js";
+import { buildQuery, shouldAutoSearch, priceText, elementalTotal, elementCount } from "../src/lib/query.js";
 import { defaultLeague } from "../src/lib/trade.js";
 
 const RARE = `Item Class: Body Armours
@@ -338,6 +338,27 @@ test("accountName lê o nome do perfil e cai para a página da conta", async () 
 });
 
 import { modCountText } from "../src/lib/format.js";
+
+test("mais opções depende da resistência, sem restrição de classe, raridade ou nível", () => {
+  for (const [cls, rarity, mod, expected] of [
+    ["Boots", "Rare", "+44% to Fire Resistance (fractured)", 44],
+    ["Helmet", "Normal", "+12% to Cold Resistance (rune)", 12],
+    ["Shields", "Magic", "+9% to all Elemental Resistances (implicit)", 27],
+    ["Jewels", "Unique", "+7% to Cold and Lightning Resistances", 14],
+    ["Amuletos", "Unique", "+10% à resistência a dano de fogo", 10],
+    ["Luvas", "Rare", "+14% à resistência a dano de caos e elétrico", 14],
+    ["Cintos", "Normal", "+8% a todas as resistências elementais (implicit)", 24],
+    ["Armour", "Unique", "-12% to Fire Resistance\n+20% to Lightning Resistance", 8],
+    ["Rings", "Rare", "+30% to Chaos Resistance\n+1% to Maximum Cold Resistance", 0],
+  ]) {
+    for (const level of ["", "Item Level: 70\n--------\n"]) {
+      const it = parseItem("Item Class: " + cls + "\nRarity: " + rarity + "\nTest\n--------\n" + level + mod);
+      const mods = matchMods(it.mods, new Map());
+      assert.equal(mods.some(m => elementCount(m)), expected > 0, cls);
+      assert.equal(elementalTotal(mods), expected, cls);
+    }
+  }
+});
 
 test("Vortex Finger: alterna entre os sufixos e o total sem duplicar filtros", () => {
   const it = parseItem("Item Class: Rings\nRarity: Rare\nVortex Finger\nPrismatic Ring\n--------\nItem Level: 79\n--------\n+9(7-10)% to all Elemental Resistances (implicit)\n--------\n+101 to maximum Life\n+36% to Lightning Resistance\n+34% to Fire Resistance (crafted)");

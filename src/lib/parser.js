@@ -53,6 +53,16 @@ function numbersIn(line) {
 const PROP_RE = /^([A-Za-z][A-Za-z' ]*?):\s*([+-]?\d+(?:[.,]\d+)?)\s*(%?)\s*(?:\(.*\))?$/;
 const PROP_SKIP = /^(Level|Str|Dex|Int|Item Level|Stack Size)$/i;
 
+// Reconhece bônus fixos mesmo sem nível do item ou sem correspondência no catálogo.
+// A linha completa evita incluir resistência máxima, de monstros ou condicional.
+function resistanceElements(key) {
+  if (/^#% (?:to all (?:elemental )?resistances|a todas as resistências(?: elementais)?)$/.test(key)) return 3;
+  const types = key.match(/^#% to ((?:fire|cold|lightning|chaos)(?: and (?:fire|cold|lightning|chaos))?) resistances?$/)
+    || key.match(/^#% (?:à|a|de) resistência a (?:dano )?((?:de )?(?:fogo|frio|gelo|elétrico|raio|caos)(?: e (?:de )?(?:fogo|frio|gelo|elétrico|raio|caos))?)$/);
+  if (!types) return 0;
+  return types[1].split(/ and | e /).filter(t => !/chaos|caos/.test(t)).length;
+}
+
 export function parseItem(raw) {
   if (!raw) return null;
   const text = String(raw).replace(/\r/g, "").trim();
@@ -126,8 +136,8 @@ export function parseItem(raw) {
 
   const mods = [];
   let headerId = 0;
-  if (ilvlSection >= 0) {
-    for (const sec of sections.slice(ilvlSection + 1)) {
+  if (ilvlSection >= 0 || ["Unique", "Rare", "Normal", "Magic"].includes(rarity)) {
+    for (const sec of sections.slice(Math.max(1, ilvlSection + 1))) {
       let meta = null;
       for (const line of sec) {
         // Uma assinatura de ambientação pode conter números ou continuar na linha seguinte.
@@ -150,13 +160,18 @@ export function parseItem(raw) {
             return v;
           })
           .trim();
+        const key = statKey(clean);
+        const elements = resistanceElements(key.replace(/^[-−]/, ""));
+        if (ilvlSection < 0 && !elements) continue;
         const nums = numbersIn(clean);
+        if (elements && /^[-−]/.test(key)) nums[0] *= -1;
         const avg = (arr) => arr.reduce((x, y) => x + y, 0) / arr.length;
         mods.push({
           raw: line,
           text: clean,
           kind,
-          key: statKey(clean),
+          key: elements ? key.replace(/^[-−]/, "") : key,
+          elements,
           value: nums.length ? avg(nums) : null,
           affix: meta?.affix ?? null,
           tier: meta?.tier ?? null,
