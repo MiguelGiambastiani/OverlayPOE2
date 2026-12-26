@@ -4,9 +4,9 @@ import { buildQuery, shouldAutoSearch, applyQuickSearch } from "./lib/query.js";
 import { createTradeClient, baseTypesFrom, defaultLeague } from "./lib/trade.js";
 import { propertyLabel, modText, timeAgo, listingMods, listingFlags, modCountText } from "./lib/format.js";
 import { OPTIONS, getSetting, setSetting, fillSelect, fillLeagueSelect } from "./lib/settings.js";
-import { createMarketClient, sparkSvg, formatNum, formatChange } from "./lib/market.js";
+import { createMarketClient, sparkSvg, formatChange } from "./lib/market.js";
 import { loadNames, reverseNames, norm } from "./lib/names.js";
-import { parseStack, findMarketItem, getRefs, pickCurrency } from "./lib/pricecard.js";
+import { parseStack, findMarketItem, getRefs, pickCurrency, cardAmount } from "./lib/pricecard.js";
 import { T, Tmsg, translateDom, reloadOnUiChange, followGameLanguage } from "./lib/i18n.js";
 
 clearOldDiagnostics(localStorage);
@@ -226,7 +226,9 @@ async function marketLookup(item, id) {
 async function showMarketCard(item, text, { row, ov, league, refs }, id) {
   const stack = parseStack(text)?.n || 1;
   const total = row.price * stack;
-  const cur = pickCurrency(total, refs);
+  const cur = pickCurrency(total, refs, row.id);
+  const lang = getSetting("lang");
+  const currency = cur && ({ divine: "Divine", chaos: "Chaos", exalted: "Exalted" })[cur.id];
   const ch = row.change;
   const cls = ch == null ? "" : ch >= 0 ? "up" : "down";
   const img = (src) => (src ? `<img src="${esc(src)}" alt="" />` : "");
@@ -234,8 +236,10 @@ async function showMarketCard(item, text, { row, ov, league, refs }, id) {
   $("mcard").innerHTML =
     `<div class="mk-plate">${img(row.icon)}<span>${esc(item.name)}</span></div>` +
     `<div class="mk-stock">${esc(T("Pilha: {n}", { n: stack }))}</div>` +
-    `<div class="mk-box"><div><div class="mk-total">${stack} <span class="eq">⇄</span> ${esc(formatNum(total / cur.per))}${img(cur.icon)}</div>` +
-    `<div class="mk-unit">${stack} × ${esc(formatNum(row.price / cur.per))}</div></div>` +
+    `<div class="mk-box"><div>` +
+    (cur ? `<div class="mk-total">${stack} <span class="eq">⇄</span> ${cardAmount(total / cur.per, lang)}${img(cur.icon)}</div>` +
+      `<div class="mk-unit">${stack} × ${cardAmount(row.price / cur.per, lang, true)} ${currency}</div>`
+      : T("Cotação indisponível.")) + "</div>" +
     `<div class="mk-hist">${sparkSvg(row.spark, ch)}<div class="row"><span class="${cls}">${esc(formatChange(ch))}</span><span class="lbl">${esc(T("últimos 7 dias"))}</span></div></div></div>` +
     `<div class="mk-src">${esc(T("poe.ninja · atualizado {t}", { t: time }))}</div>`;
   // cancela qualquer pesquisa em andamento e esconde a parte de trade

@@ -2,7 +2,7 @@
 
 import { STAT_ALIASES } from "./stat-aliases.js";
 
-const USES_PSEUDO = "pseudo.pseudo_number_of_uses_remaining";
+export const USES_PSEUDO = "pseudo.pseudo_number_of_uses_remaining";
 const TAG_RE = /\s*\((implicit|enchant|rune|crafted|fractured|desecrated)\)\s*$/i;
 const SKIP_RE = /^(Corrupted|Unidentified|Mirrored|Split|Note:|Requires|Sockets:|Quality|Place into|Right click|Shift click)/i;
 
@@ -180,6 +180,9 @@ export function parseItem(raw) {
       m.kind = "implicit";
       m.presetId = USES_PSEUDO;
       m.value = Number(m.text.match(/\d+/)[0]);
+      if (/tablet|tábua|tabuleta/i.test(itemClass + " " + baseType)) {
+        m.defaultUses = rarity === "Unique" ? m.value : 10;
+      }
       m.hasNumber = true;
       m.range = null;
     }
@@ -263,8 +266,8 @@ export function matchMods(mods, index, opts = {}) {
       statId,
       normalId,
       asNormal: false,
-      min: statId && mod.value !== null ? (mod.integerRange ? Math.floor(mod.value) : mod.value) : null,
-      enabled: false,
+      min: mod.defaultUses ?? (statId && mod.value !== null ? (mod.integerRange ? Math.floor(mod.value) : mod.value) : null),
+      enabled: mod.defaultUses !== undefined,
     });
   }
   return out;
@@ -412,7 +415,10 @@ export function normalizeLang(text, lang) {
   const lines = text.split(/\r?\n/).map((l) => {
     let m;
     if ((m = l.match(/^Classe do Item:\s*(.*)$/))) return `Item Class: ${m[1]}`;
-    if ((m = l.match(/^Raridade:\s*(.*)$/))) return `Rarity: ${rar[m[1].trim()] || m[1].trim()}`;
+    if ((m = l.match(/^Raridade:\s*(.*)$/))) {
+      const value = m[1].trim().replace(/^(Únic|Unic|Rar|Mágic|Magic)a$/, "$1o");
+      return `Rarity: ${rar[value] || value}`;
+    }
     if ((m = l.match(/^N[íi]vel do Item:\s*(.*)$/))) return `Item Level: ${m[1]}`;
     if ((m = l.match(/^Qualidade:\s*(.*)$/))) return `Quality: ${m[1]}`;
     if ((m = l.match(/^Soquetes:\s*(.*)$/))) return `Sockets: ${m[1]}`;

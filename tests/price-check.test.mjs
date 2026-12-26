@@ -466,8 +466,9 @@ Map contains 3(2-3) additional Rare Chests
   const mods = matchMods(it.mods, buildStatIndex({ result: [] }));
   assert.equal(mods[0].statId, "implicit.stat_3879011313");
   assert.equal(mods[1].statId, "pseudo.pseudo_number_of_uses_remaining");
-  assert.equal(mods[1].min, 6);
-  assert.equal(mods[1].enabled, false);
+  assert.equal(mods[1].value, 6);
+  assert.equal(mods[1].min, 10);
+  assert.equal(mods[1].enabled, true);
   assert.equal(mods[2].statId, "explicit.stat_231864447");
 });
 
@@ -655,14 +656,47 @@ test("mínimo decimal da regeneração é preservado em inglês e português", (
   }
 });
 
-test("encaixes mostram a quantidade e usos de tablet seguem o item em pt-BR", () => {
+test("tablet raro em pt-BR exibe 6 usos e pesquisa com 10 até a edição", () => {
   const raw = "Classe do Item: Tablet\nRaridade: Raro\nTeste\nTablet\n--------\nSoquetes: S S\n--------\nNível do Item: 79\n--------\nRestam 6 utilizações";
   const item = parseItem(normalizeLang(raw, "pt"));
   assert.equal(item.props.find(p => p.label === "Sockets").text, "Sockets: 2");
   const [uses] = matchMods(item.mods, new Map());
-  assert.equal(uses.min, 6);
-  uses.enabled = true;
+  assert.equal(uses.value, 6);
+  assert.equal(uses.enabled, true);
+  assert.equal(buildQuery(item, [uses], { broad: true }).query.stats[0].filters[0].value.min, 10);
+  uses.min = 6;
   assert.equal(buildQuery(item, [uses]).query.stats[0].filters[0].value.min, 6);
+  uses.enabled = false;
+  assert.equal(buildQuery(item, [uses]).query.stats, undefined);
+});
+
+test("tablets únicos mantêm os usos atuais, comuns e mágicos iniciam com 10", () => {
+  for (const [rarity, line, min] of [["Unique","5 uses remaining",5], ["Única","Resta 1 utilização",1], ["Normal","3 uses remaining",10], ["Magic","7 uses remaining",10]]) {
+    const raw = "Item Class: Tablets\nRarity: " + rarity + "\nCruel Hegemony\nOverseer Tablet\n--------\nItem Level: 80\n--------\n" + line;
+    const pt = "Classe do Item: Tábuas\nRaridade: Única\nHegemonia Cruel\nTábua do Supervisor\n--------\nNível do Item: 80\n--------\n" + line;
+    const item = parseItem(rarity === "Única" ? normalizeLang(pt, "pt") : raw);
+    if (rarity === "Única") assert.equal(item.rarity, "Unique");
+    const mods = matchMods(item.mods, new Map());
+    if (!shouldAutoSearch(item)) applyQuickSearch(item, mods, []);
+    assert.equal(buildQuery(item, mods, { broad: true }).query.stats[0].filters[0].value.min, min);
+    mods[0].min = 2;
+    assert.equal(buildQuery(item, mods).query.stats[0].filters[0].value.min, 2);
+  }
+});
+
+test("32 Divine em Chaos, sem autocotação e com precisão por unidade", async () => {
+  const { cardAmount } = await import("../src/lib/pricecard.js");
+  const refs = { chaos: 1/24.6, exalted: 1/347 };
+  for (const count of [1, 32]) {
+    const quote = pickCurrency(count, refs, "divine");
+    assert.equal(quote.id, "chaos");
+    assert.equal(cardAmount(count / quote.per, "en"), count === 1 ? "24.6" : "787.2");
+  }
+  assert.equal(pickCurrency(5 * refs.chaos, refs, "chaos").id, "exalted");
+  assert.equal(pickCurrency(refs.exalted, refs, "exalted").id, "chaos");
+  assert.equal(pickCurrency(32, {}, "divine"), null);
+  assert.equal(cardAmount(0.07047, "pt", true), "0,07047");
+  assert.equal(cardAmount(64 * 0.07047, "pt"), "4,51");
 });
 
 test("mercado exibe volume em unidades, marca os favoritos e ignora a aba atrasada", async () => {

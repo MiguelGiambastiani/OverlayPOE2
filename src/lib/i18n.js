@@ -13,6 +13,7 @@ export function uiLang() {
 }
 
 const EN = {
+  "Cotação indisponível.": "Exchange rate unavailable.",
   "Liga indisponível no poe.ninja.": "League unavailable on poe.ninja.",
   "Liga alterada. Consulte o item de novo.": "League changed. Check the item again.",
   "O diagnóstico inclui versão, idioma, estado dos atalhos e contagens da última busca.": "Diagnostics include version, language, shortcut status and counts from the last search.",

@@ -43,9 +43,24 @@ export async function getRefs(client, league) {
   return { chaos: val("chaos"), exalted: val("exalted"), icons: ov.icons || {}, primaryIcon: ov.primaryIcon };
 }
 
-/** Moeda para mostrar um valor (em divine): divine a partir de 2; abaixo disso chaos; abaixo de 2 chaos, exalted. */
-export function pickCurrency(valueDiv, refs) {
-  if (!refs || !(refs.chaos > 0) || !(refs.exalted > 0) || valueDiv >= 2) return { per: 1, icon: refs?.primaryIcon || refs?.icons?.divine || "" };
-  if (valueDiv / refs.chaos >= 2) return { per: refs.chaos, icon: refs.icons.chaos };
-  return { per: refs.exalted, icon: refs.icons.exalted };
+/** Os limites usam o total da pilha. Nunca cotar uma moeda nela mesma. */
+export function pickCurrency(valueDiv, refs, itemId) {
+  const order = itemId === "divine" ? ["chaos", "exalted"]
+    : valueDiv >= 2 ? ["divine"]
+    : valueDiv >= 2 * refs?.chaos ? ["chaos", "exalted", "divine"]
+    : ["exalted", "chaos", "divine"];
+  for (const id of order) {
+    if (id === itemId) continue;
+    const per = id === "divine" ? 1 : refs?.[id];
+    if (!Number.isFinite(per) || per <= 0) continue;
+    const icon = (id === "divine" && refs?.primaryIcon) || refs?.icons?.[id] || "";
+    return { id, per, icon };
+  }
+  return null;
+}
+
+export function cardAmount(n, lang, unit = false) {
+  return n.toLocaleString(lang === "pt" ? "pt-BR" : "en-US", {
+    maximumFractionDigits: unit ? 6 : 2, useGrouping: true,
+  });
 }

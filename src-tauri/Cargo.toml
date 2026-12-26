@@ -1,6 +1,6 @@
 [package]
 name = "overlay-poe2"
-version = "0.18.5"
+version = "0.18.6"
 description = "Overlay para Path of Exile 2"
 edition = "2021"
 

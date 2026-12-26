@@ -1,4 +1,5 @@
 import { T } from "./i18n.js";
+import { USES_PSEUDO } from "./parser.js";
 // Monta a busca do trade do PoE2 e formata os resultados.
 
 const EQUIPMENT_RARITIES = new Set(["Rare", "Magic", "Normal"]);
@@ -69,7 +70,7 @@ export function buildQuery(item, mods, opts = {}, props = []) {
     if (c.has) {
       const sum = Number(c.sum.toFixed(8));
       const lower = Number.isInteger(sum) ? Math.floor(sum * 0.9) : Number((sum * 0.9).toFixed(8));
-      x.value = { min: opts.broad ? lower : sum };
+      x.value = { min: opts.broad && id !== USES_PSEUDO ? lower : sum };
     }
     return x;
   });
@@ -103,11 +104,11 @@ export function applyQuickSearch(item, mods, props) {
     for (const p of props) if (p.filterId && !/^revives/i.test(p.label)) p.enabled = true;
     return;
   }
-  const tablet = /tablet/i.test(item.itemClass || "");
+  const tablet = mods.some(m => m.defaultUses !== undefined) || /tablet/i.test(item.itemClass || "");
   for (const m of mods) {
     if (!m.statId || m.hidden) continue;
     if (QUICK_KINDS.has(m.kind)) m.enabled = true;
-    // tablet: o tipo (implícito "Adds … to a Map") entra na busca; usos restantes só se você marcar
+    // O mínimo de usos já vem configurado, conforme a raridade.
     else if (tablet && m.kind === "implicit" && !m.presetId) m.enabled = true;
   }
 }
