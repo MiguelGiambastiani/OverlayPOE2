@@ -13,6 +13,10 @@ export function uiLang() {
 }
 
 const EN = {
+  "Total de resistências elementais": "Total Elemental Resistance",
+  "Soma fogo, frio e raio. Desmarque para restaurar os filtros individuais.": "Adds fire, cold and lightning. Uncheck to restore individual filters.",
+  "Mínimo de resistência elemental total": "Minimum total elemental resistance",
+  "Filtros alterados. Clique em Pesquisar.": "Filters changed. Click Search.",
   "Cotação indisponível.": "Exchange rate unavailable.",
   "Liga indisponível no poe.ninja.": "League unavailable on poe.ninja.",
   "Liga alterada. Consulte o item de novo.": "League changed. Check the item again.",

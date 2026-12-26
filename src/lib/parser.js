@@ -130,6 +130,9 @@ export function parseItem(raw) {
     for (const sec of sections.slice(ilvlSection + 1)) {
       let meta = null;
       for (const line of sec) {
+        // Uma assinatura de ambientação pode conter números ou continuar na linha seguinte.
+        // Preservar penalidades numéricas como "-20% to Fire Resistance".
+        if (rarity === "Unique" && /^[-–—]\s+\p{L}/u.test(line)) break;
         if (line.startsWith("{")) {
           meta = parseModHeader(line);
           headerId++;

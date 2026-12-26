@@ -1,6 +1,6 @@
 import { clearOldDiagnostics, recordCounts } from "./lib/diagnostics.js";
 import { parseItem, buildStatIndex, matchMods, findBaseType, cleanMarkup, buildFilterIndex, matchProps, resolveBase, mergeSameStat, normalizeLang } from "./lib/parser.js";
-import { buildQuery, shouldAutoSearch, applyQuickSearch } from "./lib/query.js";
+import { buildQuery, shouldAutoSearch, applyQuickSearch, elementalTotal, elementCount } from "./lib/query.js";
 import { createTradeClient, baseTypesFrom, defaultLeague } from "./lib/trade.js";
 import { propertyLabel, modText, timeAgo, listingMods, listingFlags, modCountText } from "./lib/format.js";
 import { OPTIONS, getSetting, setSetting, fillSelect, fillLeagueSelect } from "./lib/settings.js";
@@ -138,6 +138,7 @@ async function runPriceCheck() {
     setStatus(T("Não consegui carregar os dados do trade: {e}", { e: Tmsg(e.message) }));
   }
   state.item = item;
+  state.elemental = { enabled: false, total: elementalTotal(state.mods), min: null };
   addHeadProps(item);
   const quick = !shouldAutoSearch(item);
   if (quick) applyQuickSearch(item, state.mods, state.props); // pesquisa rápida: já marca o que importa
@@ -296,8 +297,17 @@ function renderLines() {
   let prev = null;
   if (rest.length) html += `<div class="headgrid propgrid">${rest.map((r) => propCell(r)).join("")}</div>`;
   if (rest.length && state.mods.length) html += `<div class="sep"></div>`;
+  const res = state.elemental;
+  if (res.total > 0) {
+    const label = T("Total de resistências elementais");
+    const hint = T("Soma fogo, frio e raio. Desmarque para restaurar os filtros individuais.");
+    html += `<div class="line elemental${res.enabled ? " on" : ""}" title="${esc(hint)}">
+      <label><input type="checkbox" data-elemental="toggle" ${res.enabled ? "checked" : ""} />${esc(label)} <strong>${res.total}%</strong></label>
+      ${res.enabled ? `<input class="min" type="number" step="any" data-elemental="min" aria-label="${T("Mínimo de resistência elemental total")}" value="${res.min ?? res.total}" />` : ""}
+    </div>`;
+  }
   state.mods.forEach((m, i) => {
-    if (m.hidden) return;
+    if (m.hidden || (res.enabled && elementCount(m))) return;
     const g = groupOf(m.kind);
     if (prev !== null && g !== prev) html += `<div class="sep"></div>`;
     prev = g;
@@ -356,9 +366,30 @@ el.lines.addEventListener("click", (e) => {
   renderLines();
   if (autoSearching) scheduleSearch();
 });
+function elementalChanged() {
+  // Não manter anúncios individuais na tela depois de escolher o total, ou vice-versa.
+  state.token++;
+  el.tip.hidden = el.results.hidden = true;
+  state.ids = [];
+  state.listings = [];
+  setStatus(T("Filtros alterados. Clique em Pesquisar."));
+}
+el.lines.addEventListener("change", (e) => {
+  if (e.target.dataset.elemental !== "toggle" || !state.item) return;
+  state.elemental.enabled = e.target.checked;
+  elementalChanged();
+  renderLines();
+  if (autoSearching) scheduleSearch(1500);
+});
 el.lines.addEventListener("input", (e) => {
   const t = e.target;
   const value = t.value === "" ? null : Number(t.value);
+  if (t.dataset.elemental === "min" && state.item) {
+    state.elemental.min = value;
+    elementalChanged();
+    if (autoSearching) scheduleSearch(1500);
+    return;
+  }
   if (t.dataset.pmin !== undefined) state.props[Number(t.dataset.pmin)].min = value;
   else if (t.dataset.min !== undefined) state.mods[Number(t.dataset.min)].min = value;
   else return;
@@ -377,7 +408,10 @@ async function runSearch() {
   if (!state.item) return;
   const now = Date.now();
   if (now < blockedUntil) return setStatus(T("O trade pediu uma pausa. Espere {s} s.", { s: Math.ceil((blockedUntil - now) / 1000) }));
-  if (now - lastSearch < 1500) return; // evita pesquisas coladas (clique duplo)
+  if (now - lastSearch < 1500) {
+    if (el.results.hidden) scheduleSearch(1500 - (now - lastSearch));
+    return;
+  }
   lastSearch = now;
   const my = ++state.token;
   let timing = "";
@@ -385,7 +419,9 @@ async function runSearch() {
   el.results.innerHTML = `<div class="msg">${T("Pesquisando…")}</div>`;
   setStatus(T("Pesquisando no trade…"));
   try {
-    const body = buildQuery(state.item, state.mods, { status: getSetting("status"), currency: getSetting("currency"), indexed: getSetting("indexed"), anyBase: state.anyBase, rarityOn: state.rarityOn, broad: state.broad }, state.props);
+    const resFilter = state.elemental;
+    const elementalMin = resFilter.enabled ? (resFilter.min ?? resFilter.total) : undefined;
+    const body = buildQuery(state.item, state.mods, { status: getSetting("status"), currency: getSetting("currency"), indexed: getSetting("indexed"), anyBase: state.anyBase, rarityOn: state.rarityOn, broad: state.broad, elementalMin }, state.props);
     const league = el.league.value || "Standard";
     const t0 = performance.now();
     const res = await trade.search(league, body);

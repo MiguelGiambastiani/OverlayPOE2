@@ -40,6 +40,10 @@
 .line.on { background: rgba(120, 120, 200, 0.32); outline: 1px solid rgba(160, 160, 255, 0.55); }
 .line.on .lt { color: #fff; }
 .line input.min { width: 54px; }
+.line.elemental { grid-template-columns: 1fr auto; margin-bottom: 5px; color: var(--gold); border: 1px solid var(--border); }
+.elemental label { display: flex; align-items: center; gap: 6px; padding: 2px 0; cursor: pointer; }
+.elemental input[type=checkbox] { accent-color: var(--gold); cursor: pointer; }
+.elemental strong { margin-left: auto; padding-right: 4px; color: var(--text); }
 
 /* selos de tipo de mod */
 .kb { font-size: 9px; font-weight: 700; padding: 0 4px; border-radius: 3px; border: 1px solid currentColor; line-height: 14px; }

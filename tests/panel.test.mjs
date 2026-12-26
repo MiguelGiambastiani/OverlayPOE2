@@ -6,7 +6,7 @@ test("Alt+E sem cópia, troca de item, foco e avisos do atualizador", async () =
   const elements = new Map();
   function element(id) {
     if (!elements.has(id)) elements.set(id, {
-      style: {}, addEventListener() {}, getBoundingClientRect: () => ({ height: 200 }),
+      style: {}, addEventListener(name, fn) { this[name] = fn; }, getBoundingClientRect: () => ({ height: 200 }),
     });
     return elements.get(id);
   }
@@ -21,13 +21,22 @@ test("Alt+E sem cópia, troca de item, foco e avisos do atualizador", async () =
   let resolveCurrency, startCurrency;
   const started = new Promise(resolve => { startCurrency = resolve; });
   const response = body => ({ ok: true, json: async () => body });
-  const fetch = async (url) => {
+  const queries = [];
+  const fetch = async (url, init) => {
+    if (url.endsWith("/data/stats")) return response({ result: [{ entries: [
+      { type: "implicit", id: "implicit.stat_2901986750", text: "#% a todas as resistências elementais" },
+      { type: "explicit", id: "explicit.stat_1671376347", text: "#% à resistência a dano elétrico" },
+      { type: "crafted", id: "crafted.stat_3372524247", text: "#% à resistência a dano de fogo" },
+    ] }] });
     if (url.endsWith("/leagues")) return response(url.includes("poe.ninja") ? ["A"] : { result: [{ id: "A" }] });
     if (url.includes("type=Currency")) {
       startCurrency();
       return new Promise(resolve => { resolveCurrency = resolve; });
     }
-    if (url.includes("/search/")) return response({ id: "sim", result: [], total: 0 });
+    if (url.includes("/search/")) {
+      queries.push(JSON.parse(init.body).query);
+      return response({ id: "sim", result: [], total: 0 });
+    }
     return response({ result: [] });
   };
   globalThis.localStorage = {
@@ -74,6 +83,30 @@ test("Alt+E sem cópia, troca de item, foco e avisos do atualizador", async () =
     events.get("price-empty")();
     assert.equal(element("card").hidden, true);
     assert.equal(reads, 3);
+
+    clipboard = "Classe do Item: Anéis\nRaridade: Raro\nTeste\nAnel Prismático\n--------\nNível do Item: 79\n--------\n+9% a todas as resistências elementais (implicit)\n--------\n+36% à resistência a dano elétrico\n+34% à resistência a dano de fogo (crafted)";
+    await price();
+    const lines = element("lines");
+    const toggle = checked => lines.change({ target: { dataset: { elemental: "toggle" }, checked } });
+    assert.match(lines.innerHTML, /Total de resistências elementais/);
+    assert.match(lines.innerHTML, /97%/);
+    assert.equal(queries.at(-1).stats[0].filters.length, 2);
+    toggle(true);
+    assert.equal(element("results").hidden, true);
+    assert.match(lines.innerHTML, /value="97"/);
+    assert.doesNotMatch(lines.innerHTML, /dano elétrico/);
+    lines.input({ target: { dataset: { elemental: "min" }, value: "70" } });
+    element("search").click();
+    await new Promise(resolve => setTimeout(resolve, 1600));
+    assert.deepEqual(queries.at(-1).stats[0].filters, [
+      { id: "pseudo.pseudo_total_elemental_resistance", disabled: false, value: { min: 70 } },
+    ]);
+    toggle(false);
+    assert.match(lines.innerHTML, /value="36"/);
+    assert.match(lines.innerHTML, /value="34"/);
+    await price();
+    assert.equal(queries.at(-1).stats[0].filters.length, 2);
+    assert.doesNotMatch(lines.innerHTML, /data-elemental="min"/);
   } finally {
     delete globalThis.window;
     delete globalThis.document;

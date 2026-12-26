@@ -4,6 +4,29 @@ import { USES_PSEUDO } from "./parser.js";
 
 const EQUIPMENT_RARITIES = new Set(["Rare", "Magic", "Normal"]);
 
+const TOTAL_ELEMENTAL = "pseudo.pseudo_total_elemental_resistance";
+// IDs do trade2 iguais em inglês e português, inclusive com origem implicit, rune ou crafted.
+// O multiplicador conta apenas fogo, frio e raio, mesmo em combinações com caos.
+const ELEMENTS = new Map([
+  ["3372524247", 1], ["4220027924", 1], ["1671376347", 1],
+  ["378817135", 1], ["3393628375", 1], ["3465022881", 1],
+  ["2915988346", 2], ["4277795662", 2], ["3441501978", 2],
+  ["2901986750", 3], ["3128852541", 3],
+]);
+
+export function elementCount(mod) {
+  const id = mod.statId?.match(/\.stat_(\d+)$/)?.[1];
+  return ELEMENTS.get(id) || 0;
+}
+
+export function elementalTotal(mods) {
+  // mergeSameStat já somou as linhas ocultas. O mínimo editado não altera o valor do item.
+  return mods.reduce((sum, mod) => {
+    if (mod.hidden || !Number.isFinite(mod.value)) return sum;
+    return sum + elementCount(mod) * mod.value;
+  }, 0);
+}
+
 export function buildQuery(item, mods, opts = {}, props = []) {
   const query = { status: { option: opts.status || "online" } };
 
@@ -57,7 +80,10 @@ export function buildQuery(item, mods, opts = {}, props = []) {
 
   // O trade compara o TOTAL do status no item: dois mods com o mesmo id (ex.: +165 e +38 de vida) viram um filtro somado.
   const byId = new Map();
+  const useTotal = Number.isFinite(opts.elementalMin);
+  if (useTotal) byId.set(TOTAL_ELEMENTAL, { sum: opts.elementalMin, has: true });
   for (const m of mods.filter((x) => x.enabled && x.statId && !x.hidden)) {
+    if (useTotal && elementCount(m)) continue;
     const id = m.asNormal && m.normalId ? m.normalId : m.statId;
     const has = m.min !== null && m.min !== "" && !Number.isNaN(Number(m.min));
     const cur = byId.get(id) || { sum: 0, has: false };

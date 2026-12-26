@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mergeSameStat, parseItem, buildStatIndex, matchMods, findBaseType, cleanMarkup } from "../src/lib/parser.js";
-import { buildQuery, shouldAutoSearch, priceText } from "../src/lib/query.js";
+import { buildQuery, shouldAutoSearch, priceText, elementalTotal } from "../src/lib/query.js";
 import { defaultLeague } from "../src/lib/trade.js";
 
 const RARE = `Item Class: Body Armours
@@ -338,6 +338,56 @@ test("accountName lê o nome do perfil e cai para a página da conta", async () 
 });
 
 import { modCountText } from "../src/lib/format.js";
+
+test("Vortex Finger: alterna entre os sufixos e o total sem duplicar filtros", () => {
+  const it = parseItem("Item Class: Rings\nRarity: Rare\nVortex Finger\nPrismatic Ring\n--------\nItem Level: 79\n--------\n+9(7-10)% to all Elemental Resistances (implicit)\n--------\n+101 to maximum Life\n+36% to Lightning Resistance\n+34% to Fire Resistance (crafted)");
+  const index = buildStatIndex({ result: [{ entries: [
+    { type: "implicit", id: "implicit.stat_2901986750", text: "#% to all Elemental Resistances" },
+    { type: "explicit", id: "explicit.life", text: "# to maximum Life" },
+    { type: "explicit", id: "explicit.stat_1671376347", text: "#% to Lightning Resistance" },
+    { type: "crafted", id: "crafted.stat_3372524247", text: "#% to Fire Resistance" },
+  ] }] });
+  const mods = mergeSameStat(matchMods(it.mods, index));
+  applyQuickSearch(it, mods, []);
+  const original = buildQuery(it, mods);
+  assert.equal(original.query.stats[0].filters.length, 3);
+  assert.equal(elementalTotal(mods), 97);
+  for (const elementalMin of [97, 70]) {
+    const filters = buildQuery(it, mods, { elementalMin }).query.stats[0].filters;
+    assert.deepEqual(filters.map(f => [f.id, f.value.min]), [
+      ["pseudo.pseudo_total_elemental_resistance", elementalMin], ["explicit.life", 101],
+    ]);
+  }
+  assert.deepEqual(buildQuery(it, mods), original);
+  assert.equal(buildQuery(it, mods, { elementalMin: 70, broad: true }).query.stats[0].filters[0].value.min, 63);
+});
+
+test("total soma mods duplos e repetidos, exclui caos puro, máximo e condicionais", () => {
+  const mod = (id, value, kind = "explicit") => ({ kind, value, min: value, statId: kind + ".stat_" + id, text: String(value), range: null, enabled: true });
+  const mods = mergeSameStat([
+    mod(2915988346, 12), mod(3465022881, 10), mod(2923486259, 40),
+    mod(4095671657, 5), mod(38301299, 20), mod(4220027924, 4, "rune"),
+    mod(4220027924, 8, "rune"), mod(2901986750, 7, "fractured"),
+  ]);
+  assert.equal(elementalTotal(mods), 24 + 10 + 12 + 21);
+  const filters = buildQuery({}, mods, { elementalMin: 67 }).query.stats[0].filters;
+  assert.deepEqual(filters.map(f => f.id), ["pseudo.pseudo_total_elemental_resistance", "explicit.stat_2923486259", "explicit.stat_4095671657", "explicit.stat_38301299"]);
+});
+
+test("Seven-League Step: assinatura não conta em inglês ou português, penalidade continua", () => {
+  for (const [header, speed, signature] of [
+    ["Item Class: Boots\nRarity: Unique\nSeven-League Step\nFeatherweight Boots", "40% increased Movement Speed", "- Icius Perandus, Antiquities Collection, Item 202"],
+    ["Classe do Item: Botas\nRaridade: Único\nPasso das Sete Léguas\nBotas Superleves", "Velocidade de movimento aumentada em 40%", "— Icius Perandus, Coleção de Antiguidades, Item 202"],
+  ]) {
+    const raw = header + "\n--------\nItem Level: 80\n--------\n" + speed + "\n--------\n\"...\"\n" + signature;
+    const item = parseItem(normalizeLang(raw, "pt"));
+    const mods = matchMods(item.mods, new Map());
+    assert.deepEqual(mods.map(m => m.text), [speed]);
+    assert.equal(modCountText(mods), "1 modificador");
+    const penalty = parseItem(normalizeLang(raw.replace(signature, "-20% to Fire Resistance"), "pt"));
+    assert.ok(penalty.mods.some(m => m.text.startsWith("-20%")));
+  }
+});
 test("contagem de modificadores só conta afixos e mostra prefixos/sufixos", () => {
   assert.equal(modCountText([{ kind: "explicit", affix: "P" }, { kind: "fractured", affix: "S" }, { kind: "rune" }, { kind: "implicit" }]), "2 modificadores · 1 prefixo · 1 sufixo");
   assert.equal(modCountText([{ kind: "explicit", affix: null }]), "1 modificador");
