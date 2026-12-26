@@ -1,4 +1,5 @@
 import { clearOldDiagnostics, readCounts } from "./lib/diagnostics.js";
+import { createProbe, probeMessage } from "./lib/shortcut-probe.js";
 import { createTradeClient, defaultLeague } from "./lib/trade.js";
 import { OPTIONS, DEFAULTS, getSetting, setSetting, fillSelect, fillLeagueSelect, comboLabel, comboFromEvent } from "./lib/settings.js";
 
@@ -72,6 +73,25 @@ document.querySelectorAll(".tab").forEach((tab) =>
 /* ---------- atalhos ---------- */
 const keyBtn = { hotkeyPrice: $("k-price"), hotkeyMenu: $("k-menu") };
 let recording = null;
+const probe = createProbe((stage, attempts) => {
+  const result = $("probe-result");
+  result.textContent = T("Acionamentos recebidos nesta sessão: {n}", { n: attempts }) + " · " + probeMessage(stage);
+  result.classList.toggle("err", ["timeout", "unregistered", "unknown", "clipboard", "read_error", "focus", "unchanged", "invalid", "panel_error"].includes(stage));
+});
+probe.reset();
+tauri.event.listen("price-stage", event => probe.receive(event.payload));
+const shortcutStatus = () => invoke("shortcut_status", { price: getSetting("hotkeyPrice") });
+$("probe-start").addEventListener("click", async () => {
+  await cancelRecord();
+  const status = await shortcutStatus().catch(() => null);
+  probe.start(status?.[0]);
+});
+$("probe-ctrl").addEventListener("click", async () => {
+  await cancelRecord();
+  if (getSetting("hotkeyMenu") === "Ctrl+KeyD") return say(T("Esse atalho já é usado pelo outro comando."), true);
+  if (await applyShortcuts({ hotkeyPrice: "Ctrl+KeyD" })) say(T("Atalho salvo."));
+  renderKeys();
+});
 
 function kbd(combo) {
   return comboLabel(combo).split(" + ").map((k) => `<kbd>${k}</kbd>`).join(" + ");
@@ -84,6 +104,8 @@ function renderKeys() {
   }
   $("home-price").innerHTML = kbd(getSetting("hotkeyPrice"));
   $("home-menu").innerHTML = kbd(getSetting("hotkeyMenu"));
+  $("probe-guide").textContent = T("Após iniciar, volte ao jogo, passe o mouse sobre um item e pressione {key} uma vez. Volte aqui para ver o resultado.", { key: comboLabel(getSetting("hotkeyPrice")) });
+  $("probe-ctrl").hidden = getSetting("hotkeyPrice") === "Ctrl+KeyD";
 }
 
 function say(text, isError) {
@@ -99,6 +121,7 @@ function pair(overrides = {}) {
 async function applyShortcuts(overrides) {
   try {
     await invoke("set_shortcuts", pair(overrides));
+    if (overrides?.hotkeyPrice) probe.reset();
     for (const [k, v] of Object.entries(overrides || {})) setSetting(k, v);
     return true;
   } catch (e) {
@@ -129,7 +152,7 @@ document.querySelectorAll("[data-reset]").forEach((b) =>
     const key = b.dataset.reset;
     const other = key === "hotkeyPrice" ? "hotkeyMenu" : "hotkeyPrice";
     if (DEFAULTS[key] === getSetting(other)) return say(T("Esse atalho padrão já está em uso pelo outro comando."), true);
-    say((await applyShortcuts({ [key]: DEFAULTS[key] })) ? T("Atalho restaurado.") : "", false);
+    if (await applyShortcuts({ [key]: DEFAULTS[key] })) say(T("Atalho restaurado."));
     renderKeys();
   })
 );
@@ -173,9 +196,9 @@ for (const key of ["currency", "status", "indexed"]) {
 clearOldDiagnostics(localStorage);
 $("copy-diag").addEventListener("click", async () => {
   let shortcuts = null;
-  try { shortcuts = (await invoke("shortcut_status")).map(Boolean); } catch {}
+  try { shortcuts = (await shortcutStatus()).map(Boolean); } catch {}
   const report = { version: await tauri.app.getVersion(), game: getSetting("lang") === "pt" ? "pt" : "en",
-    ui: uiLang(), shortcuts, lastSearch: readCounts(localStorage) };
+    ui: uiLang(), shortcuts, priceProbe: probe.snapshot(), lastSearch: readCounts(localStorage) };
   try {
     await tauri.clipboardManager.writeText(JSON.stringify(report, null, 2));
     $("diag-msg").textContent = T("Copiado. Cole no chat.");
@@ -236,9 +259,10 @@ renderSession();
 /* aviso quando o Windows não aceitou o atalho (outro programa usa a mesma combinação) */
 async function checkShortcuts() {
   try {
-    const [pOk, mOk] = await invoke("shortcut_status");
+    if (recording) return;
+    const [pOk, mOk] = await shortcutStatus();
     const bad = [!pOk && T("price check"), !mOk && T("menu")].filter(Boolean);
-    if (bad.length) say(T("Outro programa já usa o atalho do {x}. Troque a combinação aqui em Atalhos.", { x: bad.join(uiLang() === "en" ? " and " : " e do ") }), true);
+    if (bad.length) say(T("Atalho não registrado para {x}. Restaure ou escolha outra combinação.", { x: bad.join(uiLang() === "en" ? " and " : " e ") }), true);
   } catch {}
 }
 setTimeout(checkShortcuts, 1500);

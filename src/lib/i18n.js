@@ -23,7 +23,7 @@ const EN = {
   "Cotação indisponível.": "Exchange rate unavailable.",
   "Liga indisponível no poe.ninja.": "League unavailable on poe.ninja.",
   "Liga alterada. Consulte o item de novo.": "League changed. Check the item again.",
-  "O diagnóstico inclui versão, idioma, estado dos atalhos e contagens da última busca.": "Diagnostics include version, language, shortcut status and counts from the last search.",
+  "O diagnóstico inclui versão, idiomas, estado dos atalhos, etapa da captura e contagens da última busca.": "Diagnostics include version, languages, shortcut status, capture stage and counts from the last search.",
   // menu: navegação
   "Início": "Home", "Atalhos": "Hotkeys", "Opções": "Settings", "Geral": "General", "Idioma": "Language", "Favoritos": "Favorites", "PESSOAL": "PERSONAL", "MERCADO": "MARKET",
   "Minimizar": "Minimize", "Fechar (Esc)": "Close (Esc)", "Ocultar (Esc)": "Hide (Esc)", "Versão": "Version",
@@ -63,7 +63,30 @@ const EN = {
   "Atalho restaurado.": "Shortcut restored.", "Esse atalho já é usado pelo outro comando.": "That shortcut is already used by the other command.", "Atalho salvo.": "Shortcut saved.",
   "Use Ctrl, Alt ou Shift junto com a tecla.": "Use Ctrl, Alt or Shift together with the key.", "Essa tecla não pode ser usada como atalho.": "That key can't be used as a shortcut.",
   "Espaço": "Space",
-  "Outro programa já usa o atalho do {x}. Troque a combinação aqui em Atalhos.": "Another program already uses the {x} shortcut. Change the combination here in Hotkeys.",
+  "Atalho não registrado para {x}. Restaure ou escolha outra combinação.": "Shortcut not registered for {x}. Restore it or choose another combination.",
+  "Teste do atalho de preço": "Price check shortcut test",
+  "Testar por 20 segundos": "Test for 20 seconds",
+  "Usar Ctrl+D": "Use Ctrl+D",
+  "O teste só acompanha o atalho. Não grava texto copiado nem altera o jogo.": "The test only monitors the shortcut. It does not save copied text or change the game.",
+  "Após iniciar, volte ao jogo, passe o mouse sobre um item e pressione {key} uma vez. Volte aqui para ver o resultado.": "After starting, return to the game, hover over an item and press {key} once. Come back here to see the result.",
+  "Acionamentos recebidos nesta sessão: {n}": "Shortcut presses received this session: {n}",
+  "Nenhuma tentativa nesta sessão.": "No attempts this session.",
+  "Volte ao PoE2 e use o atalho sobre um item em até 20 segundos.": "Return to PoE2 and use the shortcut over an item within 20 seconds.",
+  "Nenhum acionamento recebido em 20 segundos. Se você apertou o atalho, teste outra combinação.": "No shortcut received in 20 seconds. If you pressed the shortcut, try another combination.",
+  "O atalho configurado não está registrado. Tente restaurá-lo ou usar outra combinação.": "The configured shortcut is not registered. Restore it or try a different combination.",
+  "Não foi possível conferir o registro do atalho.": "Couldn't check shortcut registration.",
+  "Atalho recebido. Conferindo a janela do jogo…": "Shortcut received. Checking the game window…",
+  "Atalho recebido fora do PoE2. Volte ao jogo e tente novamente.": "Shortcut received outside PoE2. Return to the game and try again.",
+  "O jogo perdeu o foco. Clique no jogo e repita a consulta.": "The game lost focus. Focus the game and try again.",
+  "Atalho recebido. Aguardando a cópia do jogo…": "Shortcut received. Waiting for the game to copy…",
+  "O Windows não informou se houve uma nova cópia.": "Windows could not confirm a new copy.",
+  "A cópia não mudou. Deixe o ponteiro sobre o item e teste Ctrl+Alt+C manualmente.": "The clipboard did not change. Hover over the item and test Ctrl+Alt+C manually.",
+  "A cópia mudou. Aguardando o painel de preço…": "Clipboard changed. Waiting for the price panel…",
+  "Não foi possível ler a cópia do item.": "Couldn't read the copied item.",
+  "O texto copiado não foi reconhecido como item. Confira o idioma do jogo.": "The copied text was not recognized as an item. Check the game language.",
+  "Item reconhecido. Preparando o painel…": "Item recognized. Preparing the panel…",
+  "O painel de preço não pôde ser aberto.": "Couldn't open the price panel.",
+  "O painel de preço abriu com o item reconhecido.": "Price panel opened with the recognized item.",
   "price check e menu": "price check and menu", "price check": "price check", "menu": "menu",
   "Os dois atalhos não podem ser iguais.": "The two shortcuts can't be the same.",
   // menu: opções
@@ -129,6 +152,7 @@ export function T(pt, params) {
 
 /** Mensagens vindas do Rust (updater etc.), com parte variável. */
 const PATTERNS = [
+  [/^Não consegui registrar o atalho \(talvez outro programa já use\):/u, () => "Couldn't register the shortcut. Try another combination."],
   [/^Erro ao procurar atualização: (.*)$/s, (m) => T("Erro ao procurar atualização: {e}", { e: m[1] })],
   [/^Atualização disponível: versão (.*)\.$/, (m) => T("Atualização disponível: versão {v}.", { v: m[1] })],
 ];

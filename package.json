@@ -2,7 +2,7 @@
   "name": "overlay-poe2",
   "private": true,
   "type": "module",
-  "version": "0.18.8",
+  "version": "0.18.9",
   "scripts": {
     "tauri": "tauri",
     "dev": "tauri dev",

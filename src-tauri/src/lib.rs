@@ -1,4 +1,4 @@
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Mutex;
 
 use tauri::{
@@ -172,10 +172,18 @@ fn send_copy() {
 #[cfg(not(windows))]
 fn send_copy() {}
 
-/// Copia o item sob o mouse e avisa a interface para ler a área de transferência.
-/// Quem decide mostrar a janela é a interface: só aparece se de fato veio um item.
-fn price_check(app: AppHandle) {
+// Só o número da tentativa e o estágio circulam no diagnóstico do menu.
+// Uma tentativa nova também invalida o trabalho pendente da anterior.
+static PRICE_ATTEMPT: AtomicU32 = AtomicU32::new(0);
+
+fn price_stage(app: &AppHandle, attempt: u32, stage: &'static str) {
+    let _ = app.emit("price-stage", (attempt, stage));
+}
+
+fn price_check(app: AppHandle, alt_e: bool) {
+    let attempt = PRICE_ATTEMPT.fetch_add(1, Ordering::SeqCst).wrapping_add(1);
     let active = fg::current();
+    price_stage(&app, attempt, "received");
     let game = app.state::<GameWindow>();
     let target = if fg::is_game(active) {
         *game.0.lock().unwrap() = active;
@@ -184,31 +192,52 @@ fn price_check(app: AppHandle) {
     {
         *game.0.lock().unwrap()
     } else {
+        price_stage(&app, attempt, "outside");
         return;
     };
     if !fg::is_game(target) {
+        price_stage(&app, attempt, "focus");
         return;
     }
     std::thread::spawn(move || {
         if active != target {
             if fg::current() != active {
+                price_stage(&app, attempt, "focus");
                 return;
             }
             fg::focus(target);
             std::thread::sleep(std::time::Duration::from_millis(120));
+        } else if alt_e {
+            // Pausa que antecedia a cópia na 0.18.2, sem limpar o clipboard.
+            std::thread::sleep(std::time::Duration::from_millis(40));
         }
+        if PRICE_ATTEMPT.load(Ordering::SeqCst) != attempt { return; }
         // Não limpar a área de transferência. Só ler se houve uma cópia nova.
         let before = fg::clipboard_sequence();
-        if before == 0 || !fg::is_game(target) || fg::current() != target {
+        if !fg::is_game(target) || fg::current() != target {
+            price_stage(&app, attempt, "focus");
+            return;
+        }
+        if before == 0 {
+            price_stage(&app, attempt, "clipboard");
             return;
         }
         send_copy();
-        std::thread::sleep(std::time::Duration::from_millis(150));
+        price_stage(&app, attempt, "sent");
+        let delay = if alt_e { 250 } else { 150 };
+        std::thread::sleep(std::time::Duration::from_millis(delay));
+        if PRICE_ATTEMPT.load(Ordering::SeqCst) != attempt { return; }
         let after = fg::clipboard_sequence();
-        if fg::current() == target && after != 0 && before != after {
-            let _ = app.emit("price-check", ());
-        } else if fg::current() == target {
-            let _ = app.emit("price-empty", ());
+        if fg::current() != target || !fg::is_game(target) {
+            price_stage(&app, attempt, "focus");
+        } else if after == 0 || before == after {
+            price_stage(&app, attempt, if after == 0 { "clipboard" } else { "unchanged" });
+            let _ = app.emit("price-empty", attempt);
+        } else {
+            price_stage(&app, attempt, "copied");
+            if app.emit("price-check", attempt).is_err() {
+                price_stage(&app, attempt, "panel_error");
+            }
         }
     });
 }
@@ -303,12 +332,13 @@ fn apply_shortcuts(app: &AppHandle, price: Shortcut, menu: Shortcut) -> Result<(
 /// Troca os atalhos globais. Texto no formato "Alt+KeyE", "Ctrl+Shift+Space".
 /// Quais atalhos globais o Windows aceitou registrar (outro programa pode estar usando o mesmo).
 #[tauri::command]
-fn shortcut_status(app: AppHandle) -> (bool, bool) {
+fn shortcut_status(app: AppHandle, price: Option<String>) -> (bool, bool) {
     let st = app.state::<Shortcuts>();
     let p = st.price.lock().unwrap().clone();
     let m = st.menu.lock().unwrap().clone();
     let gs = app.global_shortcut();
-    (gs.is_registered(p), gs.is_registered(m))
+    let matches = price.map(|s| s.parse::<Shortcut>().ok().as_ref() == Some(&p)).unwrap_or(true);
+    (matches && gs.is_registered(p), gs.is_registered(m))
 }
 
 #[tauri::command]
@@ -434,7 +464,7 @@ pub fn run() {
                     } else if shortcut == &menu_sc {
                         toggle_window(app, MENU);
                     } else if shortcut == &price_sc {
-                        price_check(app.clone());
+                        price_check(app.clone(), shortcut == &default_price());
                     }
                 })
                 .build(),

@@ -99,7 +99,7 @@
           </div>
           <div class="box">
             <h2>Diagnóstico</h2>
-            <p class="muted" id="diag-msg">O diagnóstico inclui versão, idioma, estado dos atalhos e contagens da última busca.</p>
+            <p class="muted" id="diag-msg">O diagnóstico inclui versão, idiomas, estado dos atalhos, etapa da captura e contagens da última busca.</p>
             <button class="primary" id="copy-diag">Copiar diagnóstico</button>
           </div>
             <div class="cat"><img src="cat.gif" alt="" draggable="false" /></div>
@@ -119,6 +119,16 @@
             </div>
             <p class="muted" data-i18n-html="Clique no atalho e aperte a nova combinação (precisa de Ctrl, Alt ou Shift). <kbd>Esc</kbd> cancela.">Clique no atalho e aperte a nova combinação (precisa de Ctrl, Alt ou Shift). <kbd>Esc</kbd> cancela.</p>
             <p class="note" id="keys-msg"></p>
+          </div>
+          <div class="box">
+            <h2>Teste do atalho de preço</h2>
+            <p class="muted" id="probe-guide"></p>
+            <div class="keyrow">
+              <button class="primary" id="probe-start">Testar por 20 segundos</button>
+              <button class="primary" id="probe-ctrl">Usar Ctrl+D</button>
+            </div>
+            <p class="note" id="probe-result" role="status" aria-live="polite"></p>
+            <p class="muted">O teste só acompanha o atalho. Não grava texto copiado nem altera o jogo.</p>
           </div>
           </div>
           <div class="tabpane" id="tab-language" hidden>

@@ -84,28 +84,46 @@ for (const [key, id] of Object.entries(filterIds)) {
 }
 
 /* ---------- price check ---------- */
+// Enviar ao menu apenas o código de etapa da consulta atual, nunca texto ou erros brutos.
+let priceAttempt = 0;
+function reportPrice(id, stage) {
+  if (id !== capture || !priceAttempt) return;
+  tauri.event.emit("price-stage", [priceAttempt, stage]).catch(() => {});
+}
+
 async function showOverlay(id) {
   // ajusta a altura antes de mostrar, para não aparecer com o tamanho da vez anterior
   const h = Math.min(Math.ceil(el.panel.getBoundingClientRect().height) + 2, maxH);
   await win.setSize(new LogicalSize(W, h)).catch(() => {});
   if (id !== capture) return;
-  await win.show().catch(() => {});
+  try { await win.show(); }
+  catch { reportPrice(id, "panel_error"); return; }
+  reportPrice(id, "shown");
   if (id === capture) tauri.core.invoke("restore_game_focus").catch(() => {}); // o teclado volta para o jogo; clique no overlay para usá-lo
 }
 
-async function runPriceCheck() {
+async function runPriceCheck(event) {
   const id = invalidate();
+  priceAttempt = event?.payload || 0;
   let text = "";
-  try { text = await tauri.clipboardManager.readText(); } catch {}
+  try { text = await tauri.clipboardManager.readText(); }
+  catch {
+    if (id !== capture) return;
+    reportPrice(id, "read_error");
+    setStatus(T("Não foi possível ler a cópia do item."));
+    return;
+  }
   if (id !== capture) return;
   text = normalizeLang(text, getSetting("lang"));
   let item = parseItem(text);
   if (!item) {
+    reportPrice(id, "invalid");
     // Nada copiado (mouse fora de um item): não abre a janela. Se já estava aberta, só avisa.
     setStatus(T("Nenhum item copiado. Passe o mouse sobre o item e use o atalho."));
     return;
   }
 
+  reportPrice(id, "parsed");
   await leaguesReady;
   if (id !== capture) return;
   if (!positioned) {

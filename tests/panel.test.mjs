@@ -11,6 +11,7 @@ test("Alt+E sem cópia, troca de item, foco e avisos do atualizador", async () =
     return elements.get(id);
   }
   const events = new Map();
+  const stages = [];
   const saved = new Map([["s:lang", "pt"]]);
   let reads = 0, visible = 0, focus = 0;
   let clipboard = "não é um item";
@@ -50,18 +51,23 @@ test("Alt+E sem cópia, troca de item, foco e avisos do atualizador", async () =
       window: { getCurrentWindow: () => win }, dpi: { LogicalSize: class {}, LogicalPosition: class {} },
       core: { invoke: async cmd => { if (cmd === "restore_game_focus") focus++; } },
       app: { getVersion: async () => "teste" }, http: { fetch },
-      event: { listen: (name, fn) => events.set(name, fn) },
+      event: { listen: (name, fn) => events.set(name, fn), emit: async (name, payload) => {
+        assert.equal(name, "price-stage");
+        stages.push(payload);
+      } },
       clipboardManager: { readText: async () => { reads++; return clipboard; } },
     },
   };
   try {
     await import("../src/main.js");
-    const price = events.get("price-check");
+    let press = 0;
+    const price = () => events.get("price-check")({ payload: ++press });
     events.get("price-empty")();
     assert.equal(reads, 0);
     assert.equal(visible, 0);
     await price();
     assert.equal(visible, 0);
+    assert.deepEqual(stages, [[1, "invalid"]]);
     assert.ok(![...saved.values()].join("").includes(clipboard));
 
     clipboard = "Classe do Item: Moedas\nRaridade: Moeda\nDivine Orb\n--------\nTamanho da Pilha: 3/10";
@@ -71,6 +77,7 @@ test("Alt+E sem cópia, troca de item, foco e avisos do atualizador", async () =
     await price();
     resolveCurrency(response({ lines: [{ id: "divine", name: "Divine Orb", primaryValue: 1 }] }));
     await slow;
+    assert.deepEqual(stages, [[1, "invalid"], [2, "parsed"], [3, "parsed"], [3, "shown"]]);
     assert.equal(visible, 1);
     assert.equal(focus, 1);
     assert.equal(element("mcard").hidden, true);
@@ -119,6 +126,16 @@ test("Alt+E sem cópia, troca de item, foco e avisos do atualizador", async () =
     assert.equal(queries.at(-1).stats[0].filters.length, 2);
     assert.equal(element("extra").open, false);
     assert.doesNotMatch(extra.innerHTML, /data-elemental="min"/);
+    const oldFocus = focus;
+    win.show = async () => { throw Error("private error"); };
+    await price();
+    assert.deepEqual(stages.at(-1), [6, "panel_error"]);
+    assert.equal(focus, oldFocus);
+    window.__TAURI__.clipboardManager.readText = async () => { throw Error("private error"); };
+    await price();
+    assert.deepEqual(stages.at(-1), [7, "read_error"]);
+    assert.equal(element("card").hidden, true);
+    assert.doesNotMatch(JSON.stringify(stages), /private|Classe do Item|Anel|não é um item/);
   } finally {
     delete globalThis.window;
     delete globalThis.document;
