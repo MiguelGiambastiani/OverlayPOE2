@@ -19,7 +19,8 @@ permissions:
 
 concurrency:
   group: release
-  cancel-in-progress: false
+  # Publicar um lote por vez sem descartar versões intermediárias na fila.
+  queue: max
 
 jobs:
   build-windows:
