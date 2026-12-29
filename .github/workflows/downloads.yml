@@ -1,0 +1,61 @@
+name: Publicar instalador
+on:
+  push:
+    branches: ['delivery/*']
+permissions:
+  contents: write
+concurrency:
+  group: public-release
+  queue: max
+jobs:
+  publish:
+    if: github.event.deleted == false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validar e publicar os três arquivos
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF_NAME" =~ ^delivery/[0-9]+-[0-9]+$ ]]
+          cd payload
+          version=$(jq -er '.version' latest.json)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          exe="OverlayPOE2_${version}_x64-setup.exe"
+          tag="v$version"
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$exe"
+          for file in "$exe" "$exe.sig" latest.json; do
+            [[ -s "$file" && ! -L "$file" ]]
+          done
+          jq -e --arg url "$url" --arg sig "$(cat "$exe.sig")" '
+            .platforms["windows-x86_64"] and
+            (.platforms | all(.url == $url and (.signature | rtrimstr("\n")) == $sig))' latest.json
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          [[ "$(printf '%s\n' "$latest" "$tag" | sort -V | tail -1)" == "$tag" ]]
+          if [[ "$latest" == "$tag" ]]; then
+            gh release download "$tag" -D "$RUNNER_TEMP/previous" -R "$GITHUB_REPOSITORY"
+            for file in "$exe" "$exe.sig" latest.json; do cmp "$file" "$RUNNER_TEMP/previous/$file"; done
+          else
+            jq -r '.notes // "Atualização do OverlayPOE2"' latest.json > "$RUNNER_TEMP/notes.md"
+            if [[ "$(gh release view "$tag" --json isDraft --jq .isDraft -R "$GITHUB_REPOSITORY" 2>/dev/null || true)" == "true" ]]; then
+              gh release upload "$tag" "$exe" "$exe.sig" latest.json --clobber -R "$GITHUB_REPOSITORY"
+            else
+              gh release create "$tag" "$exe" "$exe.sig" latest.json --draft --target main \
+              --title "OverlayPOE2 $tag" --notes-file "$RUNNER_TEMP/notes.md" -R "$GITHUB_REPOSITORY"
+            fi
+            gh release edit "$tag" --draft=false --latest -R "$GITHUB_REPOSITORY"
+          fi
+      - name: Remover somente a referência temporária desta entrega
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF_NAME" =~ ^delivery/[0-9]+-[0-9]+$ ]]
+          ref="repos/$GITHUB_REPOSITORY/git/ref/heads/$GITHUB_REF_NAME"
+          [[ "$(gh api "$ref" --jq .object.sha)" == "$GITHUB_SHA" ]]
+          gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$GITHUB_REF_NAME"
